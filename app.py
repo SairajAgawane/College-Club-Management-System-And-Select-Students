@@ -2,14 +2,47 @@ import os
 import functools
 import re
 import secrets
+import tempfile
 from datetime import datetime, timedelta
 from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify, abort, send_from_directory
 from werkzeug.security import generate_password_hash, check_password_hash
-from database.db import get_db_connection, init_db
+from database.db import get_db_connection, init_db, ensure_db_initialized
+
+IS_VERCEL = bool(os.environ.get('VERCEL') or os.environ.get('VERCEL_ENV'))
 
 app = Flask(__name__)
 app.secret_key = os.environ.get('FLASK_SECRET_KEY', 'vit_club_hub_secret_2026_persistent_key')
 app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(hours=8)
+
+
+def get_upload_dir(subdir):
+    """Return writable upload directory for subdir (uses temp uploads dir on Vercel read-only FS)."""
+    tmp_base = os.path.join(tempfile.gettempdir(), 'uploads', subdir)
+    if IS_VERCEL:
+        os.makedirs(tmp_base, exist_ok=True)
+        return tmp_base
+    target = os.path.join(app.root_path, 'static', 'uploads', subdir)
+    try:
+        os.makedirs(target, exist_ok=True)
+        return target
+    except OSError:
+        os.makedirs(tmp_base, exist_ok=True)
+        return tmp_base
+
+
+def resolve_upload_abs_path(rel_path):
+    """Resolve a stored 'static/uploads/...' path to an existing file on disk or temp uploads."""
+    rel = (rel_path or '').lstrip('/')
+    if rel.startswith('static/uploads/'):
+        sub = rel[len('static/uploads/'):]
+        tmp_candidate = os.path.join(tempfile.gettempdir(), 'uploads', sub)
+        if os.path.exists(tmp_candidate):
+            return tmp_candidate
+    return os.path.join(app.root_path, rel)
+
+
+app.config['UPLOAD_FOLDER'] = get_upload_dir('resumes')
+app.config['RESUME_UPLOAD_FOLDER'] = app.config['UPLOAD_FOLDER']
 
 
 def generate_csrf_token():
@@ -75,8 +108,7 @@ def save_uploaded_file(file_storage, subdir, prefix):
     if size <= 0 or size > 5 * 1024 * 1024:
         return None
     unique_name = f"{prefix}_{int(datetime.now().timestamp())}_{raw_name}"
-    upload_dir = os.path.join(app.root_path, 'static', 'uploads', subdir)
-    os.makedirs(upload_dir, exist_ok=True)
+    upload_dir = get_upload_dir(subdir)
     file_storage.save(os.path.join(upload_dir, unique_name))
     return f"static/uploads/{subdir}/{unique_name}"
 
@@ -100,8 +132,7 @@ def validate_and_save_resume(file_storage, prefix, max_bytes=5 * 1024 * 1024):
     if size > max_bytes:
         return None, f"File size exceeds 5 MB limit ({size / (1024 * 1024):.1f} MB)."
     unique_name = f"{prefix}_{int(datetime.now().timestamp())}_{raw_name}"
-    upload_dir = os.path.join(app.root_path, 'static', 'uploads', 'resumes')
-    os.makedirs(upload_dir, exist_ok=True)
+    upload_dir = get_upload_dir('resumes')
     file_storage.save(os.path.join(upload_dir, unique_name))
     return f"static/uploads/resumes/{unique_name}", None
 
@@ -115,8 +146,7 @@ def generate_whatsapp_qr(club_id, whatsapp_link):
     qr.add_data(whatsapp_link)
     qr.make(fit=True)
     img = qr.make_image(fill_color="#0F172A", back_color="#FFFFFF")
-    qr_dir = os.path.join(app.root_path, 'static', 'uploads', 'qr_codes')
-    os.makedirs(qr_dir, exist_ok=True)
+    qr_dir = get_upload_dir('qr_codes')
     filename = f"club_{club_id}_whatsapp_qr.png"
     img.save(os.path.join(qr_dir, filename))
     return f"static/uploads/qr_codes/{filename}"
@@ -531,8 +561,7 @@ def register():
         if profile_pic_file and profile_pic_file.filename:
             from werkzeug.utils import secure_filename
             pic_filename = secure_filename(f"avatar_{roll_no}_{profile_pic_file.filename}")
-            upload_dir = os.path.join(app.root_path, 'static', 'uploads', 'avatars')
-            os.makedirs(upload_dir, exist_ok=True)
+            upload_dir = get_upload_dir('avatars')
             profile_pic_file.save(os.path.join(upload_dir, pic_filename))
             pic_filename = f"static/uploads/avatars/{pic_filename}"
 
@@ -2173,9 +2202,9 @@ def book_interview_slot(reg_id, slot_id):
 # =============================================================
 
 # Upload folder configuration
-RESUME_UPLOAD_FOLDER = os.path.join(app.root_path, 'static', 'uploads', 'resumes')
-os.makedirs(RESUME_UPLOAD_FOLDER, exist_ok=True)
+RESUME_UPLOAD_FOLDER = get_upload_dir('resumes')
 app.config['RESUME_UPLOAD_FOLDER'] = RESUME_UPLOAD_FOLDER
+app.config['UPLOAD_FOLDER'] = RESUME_UPLOAD_FOLDER
 app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024  # 16 MB max
 
 ALLOWED_RESUME_EXTENSIONS = {'pdf', 'doc', 'docx'}
@@ -5771,7 +5800,7 @@ def student_upload_resume():
     conn.commit()
     conn.close()
     if old and old['resume_url'] and old['resume_url'].startswith('static/uploads/resumes/'):
-        old_abs = os.path.join(app.root_path, old['resume_url'])
+        old_abs = resolve_upload_abs_path(old['resume_url'])
         if os.path.exists(old_abs):
             try:
                 os.remove(old_abs)
@@ -5792,7 +5821,7 @@ def student_delete_resume():
     if row and row['resume_url']:
         rel = row['resume_url'].lstrip('/')
         if rel.startswith('static/uploads/resumes/'):
-            abs_p = os.path.join(app.root_path, rel)
+            abs_p = resolve_upload_abs_path(rel)
             if os.path.exists(abs_p):
                 try:
                     os.remove(abs_p)
@@ -5817,8 +5846,7 @@ def student_download_resume():
     if not row or not row['resume_url']:
         flash("No resume uploaded yet.", "warning")
         return redirect(url_for('my_profile_page'))
-    rel = row['resume_url'].lstrip('/')
-    abs_p = os.path.join(app.root_path, rel)
+    abs_p = resolve_upload_abs_path(row['resume_url'])
     if not os.path.exists(abs_p):
         flash("Resume file not found on server.", "danger")
         return redirect(url_for('my_profile_page'))
@@ -5861,7 +5889,7 @@ def view_application_resume(app_id):
     if not rel:
         flash("No resume was attached to this application.", "warning")
         return redirect(request.referrer or url_for('unified_login'))
-    abs_p = os.path.join(app.root_path, rel)
+    abs_p = resolve_upload_abs_path(rel)
     if not os.path.exists(abs_p):
         flash("Resume file does not exist on disk.", "danger")
         return redirect(request.referrer or url_for('unified_login'))
@@ -6231,8 +6259,8 @@ def submit_president_candidacy():
     saved_path = None
     if resume_file and resume_file.filename:
         filename = secure_filename(f"pres_{candidate_prn}_{resume_file.filename}")
-        os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
-        full_dest = os.path.join(app.config['UPLOAD_FOLDER'], filename)
+        upload_dir = get_upload_dir('resumes')
+        full_dest = os.path.join(upload_dir, filename)
         resume_file.save(full_dest)
         saved_filename = filename
         saved_path = f"static/uploads/resumes/{filename}"
@@ -6374,6 +6402,31 @@ def faculty_appoint_candidate_as_president(app_id):
     flash(f"Congratulations! {cand['candidate_name']} is officially appointed as Club President. Credentials: {username} / president123", "success")
     return redirect(request.referrer or url_for('admin_presidents'))
 
+
+@app.route('/static/uploads/<path:filename>')
+def serve_uploaded_static(filename):
+    """Serve uploaded files from temp uploads (on Vercel) or bundled static/uploads."""
+    tmp_path = os.path.join(tempfile.gettempdir(), 'uploads', filename)
+    if os.path.exists(tmp_path):
+        return send_from_directory(os.path.dirname(tmp_path), os.path.basename(tmp_path))
+    static_uploads_dir = os.path.join(app.root_path, 'static', 'uploads')
+    return send_from_directory(static_uploads_dir, filename)
+
+
+@app.route('/health')
+def health_check():
+    """Health check endpoint to verify app and SQLite database status."""
+    try:
+        conn = get_db_connection()
+        clubs_count = conn.execute("SELECT COUNT(*) as cnt FROM clubs").fetchone()['cnt']
+        conn.close()
+        return jsonify({'status': 'ok', 'vercel': IS_VERCEL, 'clubs': clubs_count}), 200
+    except Exception as exc:
+        return jsonify({'status': 'error', 'error': str(exc)}), 500
+
+
+# Ensure database schema exists even under WSGI (Vercel / Gunicorn)
+ensure_db_initialized()
 
 if __name__ == '__main__':
     init_db()

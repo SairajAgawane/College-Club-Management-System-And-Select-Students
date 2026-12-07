@@ -1,20 +1,76 @@
 import sqlite3
 import os
+import shutil
+import tempfile
 from werkzeug.security import generate_password_hash
 
-DB_PATH = os.path.join(os.path.dirname(__file__), 'club_system.db')
+IS_VERCEL = bool(os.environ.get('VERCEL') or os.environ.get('VERCEL_ENV'))
+SOURCE_DB_PATH = os.path.join(os.path.dirname(__file__), 'club_system.db')
+ROOT_DB_PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'club_system.db')
+DB_PATH = os.path.join(tempfile.gettempdir(), 'club_system.db') if IS_VERCEL else SOURCE_DB_PATH
+_SCHEMA_VERIFIED = False
 
-def get_db_connection():
-    """Returns a connection to the SQLite database with dict-like row access."""
+
+def ensure_db_initialized():
+    """Ensure the SQLite database exists and has its schema initialized (Vercel-safe)."""
+    global _SCHEMA_VERIFIED
+    if _SCHEMA_VERIFIED and os.path.exists(DB_PATH):
+        return
+
+    if IS_VERCEL and not os.path.exists(DB_PATH):
+        for candidate in (SOURCE_DB_PATH, ROOT_DB_PATH):
+            if os.path.exists(candidate):
+                shutil.copy2(candidate, DB_PATH)
+                break
+
+    if not os.path.exists(DB_PATH):
+        init_db()
+    else:
+        check_conn = sqlite3.connect(DB_PATH)
+        try:
+            has_clubs = check_conn.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='clubs'"
+            ).fetchone()
+            has_prn = False
+            if has_clubs:
+                cols = {r[1] for r in check_conn.execute("PRAGMA table_info(students)").fetchall()}
+                has_prn = 'prn_number' in cols
+        finally:
+            check_conn.close()
+        if not has_clubs or not has_prn:
+            init_db()
+
+    _SCHEMA_VERIFIED = True
+
+
+def _raw_db_connection():
+    """Opens a SQLite connection without triggering auto-init (used by init_db)."""
+    db_dir = os.path.dirname(DB_PATH)
+    if db_dir:
+        os.makedirs(db_dir, exist_ok=True)
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     return conn
 
+
+def get_db_connection():
+    """Returns a connection to the SQLite database with dict-like row access."""
+    ensure_db_initialized()
+    return _raw_db_connection()
+
+
 def init_db():
     """Initializes and migrates all tables to support full VIT Pune Club System specifications."""
-    conn = get_db_connection()
+    conn = _raw_db_connection()
     cursor = conn.cursor()
+
+    # Execute complete schema DDL first so fresh deployments (e.g. Vercel /tmp) get all 33+ tables & columns
+    schema_path = os.path.join(os.path.dirname(__file__), 'schema.sql')
+    if os.path.exists(schema_path):
+        with open(schema_path, 'r', encoding='utf-8') as sf:
+            conn.executescript(sf.read())
+        conn.commit()
 
     # 1. Admins & Coordinators table
     cursor.execute('''
