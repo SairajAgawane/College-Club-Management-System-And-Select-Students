@@ -6,7 +6,7 @@ import tempfile
 from datetime import datetime, timedelta
 from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify, abort, send_from_directory
 from werkzeug.security import generate_password_hash, check_password_hash
-from database.db import get_db_connection, init_db, ensure_db_initialized
+from database.db import get_db_connection, init_db, ensure_db_initialized, resolve_application_approver
 
 IS_VERCEL = bool(os.environ.get('VERCEL') or os.environ.get('VERCEL_ENV'))
 
@@ -1467,7 +1467,7 @@ def digital_club_id(reg_id):
 
 def get_current_secretary():
     """Verify active Club Secretary and return (admin, assigned_clubs, active_club, unread_notif_count)."""
-    if 'admin_id' not in session:
+    if 'admin_id' not in session or session.get('admin_role') not in ['Club Secretary', 'Secretary']:
         return None, [], None, 0
     conn = get_db_connection()
     admin = conn.execute("SELECT * FROM admins WHERE id = ? AND status = 'Active'", (session['admin_id'],)).fetchone()
@@ -1475,19 +1475,7 @@ def get_current_secretary():
         conn.close()
         return None, [], None, 0
 
-    assigned_rows = conn.execute("""
-        SELECT c.*,
-               (SELECT a.full_name FROM admins a WHERE a.assigned_club_id = c.id AND a.role IN ('Club President', 'President') AND a.status = 'Active' LIMIT 1) as president_name,
-               (SELECT a.email FROM admins a WHERE a.assigned_club_id = c.id AND a.role IN ('Club President', 'President') AND a.status = 'Active' LIMIT 1) as president_email,
-               (SELECT a.full_name FROM admins a WHERE a.assigned_club_id = c.id AND a.role IN ('Club Coordinator', 'Coordinator') AND a.status = 'Active' LIMIT 1) as coordinator_name,
-               (SELECT a.id FROM admins a WHERE a.assigned_club_id = c.id AND a.role IN ('Club Coordinator', 'Coordinator') AND a.status = 'Active' LIMIT 1) as coordinator_id
-        FROM clubs c
-        JOIN secretary_club_assignments sca ON c.id = sca.club_id
-        WHERE sca.secretary_id = ?
-        ORDER BY c.id ASC
-    """, (admin['id'],)).fetchall()
-
-    if not assigned_rows and admin['assigned_club_id']:
+    if admin['assigned_club_id']:
         conn.execute("INSERT OR IGNORE INTO secretary_club_assignments (secretary_id, club_id) VALUES (?, ?)", (admin['id'], admin['assigned_club_id']))
         conn.commit()
         assigned_rows = conn.execute("""
@@ -1498,6 +1486,18 @@ def get_current_secretary():
                    (SELECT a.id FROM admins a WHERE a.assigned_club_id = c.id AND a.role IN ('Club Coordinator', 'Coordinator') AND a.status = 'Active' LIMIT 1) as coordinator_id
             FROM clubs c WHERE c.id = ?
         """, (admin['assigned_club_id'],)).fetchall()
+    else:
+        assigned_rows = conn.execute("""
+            SELECT c.*,
+                   (SELECT a.full_name FROM admins a WHERE a.assigned_club_id = c.id AND a.role IN ('Club President', 'President') AND a.status = 'Active' LIMIT 1) as president_name,
+                   (SELECT a.email FROM admins a WHERE a.assigned_club_id = c.id AND a.role IN ('Club President', 'President') AND a.status = 'Active' LIMIT 1) as president_email,
+                   (SELECT a.full_name FROM admins a WHERE a.assigned_club_id = c.id AND a.role IN ('Club Coordinator', 'Coordinator') AND a.status = 'Active' LIMIT 1) as coordinator_name,
+                   (SELECT a.id FROM admins a WHERE a.assigned_club_id = c.id AND a.role IN ('Club Coordinator', 'Coordinator') AND a.status = 'Active' LIMIT 1) as coordinator_id
+            FROM clubs c
+            JOIN secretary_club_assignments sca ON c.id = sca.club_id
+            WHERE sca.secretary_id = ?
+            ORDER BY c.id ASC
+        """, (admin['id'],)).fetchall()
 
     active_club = assigned_rows[0] if assigned_rows else None
     unread_notifs = conn.execute("SELECT COUNT(*) as cnt FROM notifications WHERE admin_id = ? AND is_read = 0", (admin['id'],)).fetchone()['cnt']
@@ -1548,7 +1548,7 @@ def secretary_dashboard():
     active_requirements = conn.execute(f"SELECT COUNT(*) as cnt FROM volunteer_positions WHERE club_id IN ({ph}) AND status = 'Open' AND COALESCE(approval_status, 'Approved') = 'Approved'", club_ids).fetchone()['cnt'] if club_ids else 0
     pending_req_approvals = conn.execute(f"SELECT COUNT(*) as cnt FROM volunteer_positions WHERE club_id IN ({ph}) AND approval_status = 'Pending Approval' AND COALESCE(forwarded_to_role, '') = 'Club Secretary'", club_ids).fetchone()['cnt'] if club_ids else 0
     upcoming_events = conn.execute(f"SELECT e.*, c.name as club_name FROM events e JOIN clubs c ON e.club_id = c.id WHERE e.club_id IN ({ph}) ORDER BY e.date DESC LIMIT 5", club_ids).fetchall() if club_ids else []
-    pending_coord_apps = conn.execute(f"SELECT COUNT(*) as cnt FROM volunteer_applications WHERE club_id IN ({ph}) AND applied_position = 'Coordinator' AND status IN ('Submitted', 'Pending')", club_ids).fetchone()['cnt'] if club_ids else 0
+    pending_coord_apps = conn.execute(f"SELECT COUNT(*) as cnt FROM volunteer_applications WHERE club_id IN ({ph}) AND COALESCE(NULLIF(TRIM(applied_position), ''), 'Volunteer') = 'Coordinator' AND status IN ('Submitted', 'Pending', 'Under Review') AND (assigned_approver_id = ? OR assigned_approver_id IS NULL)", club_ids + [admin['id']]).fetchone()['cnt'] if club_ids else 0
 
     instructions = conn.execute(f"""
         SELECT * FROM (
@@ -1777,43 +1777,52 @@ def secretary_toggle_vol_requirement(pos_id):
 
 @app.route('/secretary/applications')
 def secretary_applications():
-    """Secretary Received Applications: Approves Coordinator applications; monitors Volunteer & Secretary applications."""
+    """Secretary Received Applications: Strictly shows Coordinator applications for the Secretary's assigned club."""
     admin, assigned_clubs, active_club, unread_notif_count = get_current_secretary()
     if not admin:
         return redirect(url_for('unified_login'))
 
     club_ids = get_secretary_club_ids(assigned_clubs)
     ph = ",".join("?" for _ in club_ids) if club_ids else "0"
-    pos_filter = request.args.get('position', 'All')
+    status_filter = request.args.get('status', 'All').strip()
 
     conn = get_db_connection()
     query = f"""
         SELECT va.*, s.name as student_name, s.roll_no as student_code, s.email as student_email,
                s.department as student_dept, s.year as student_year, s.profile_picture as student_photo,
+               COALESCE(NULLIF(va.resume_path, ''), s.resume_url) as effective_resume_path,
                c.name as club_name, COALESCE(vp.title, va.preferred_position, va.applied_position) as req_title
         FROM volunteer_applications va
         JOIN students s ON va.student_id = s.id
         JOIN clubs c ON va.club_id = c.id
         LEFT JOIN volunteer_positions vp ON va.position_id = vp.id
         WHERE va.club_id IN ({ph})
+          AND COALESCE(NULLIF(TRIM(va.applied_position), ''), 'Volunteer') = 'Coordinator'
+          AND COALESCE(NULLIF(TRIM(va.approving_authority_role), ''), 'Secretary') = 'Secretary'
+          AND (va.assigned_approver_id = ? OR va.assigned_approver_id IS NULL)
     """
-    params = list(club_ids)
-    if pos_filter != 'All':
-        query += " AND COALESCE(va.applied_position, 'Volunteer') = ?"
-        params.append(pos_filter)
-    query += " ORDER BY CASE WHEN COALESCE(va.applied_position, 'Volunteer') = 'Coordinator' THEN 0 ELSE 1 END, va.applied_at DESC"
+    params = list(club_ids) + [admin['id']]
+    if status_filter and status_filter != 'All':
+        if status_filter == 'Pending':
+            query += " AND va.status IN ('Pending', 'Submitted', 'Under Review')"
+        elif status_filter == 'Accepted':
+            query += " AND va.status IN ('Accepted', 'Selected')"
+        else:
+            query += " AND va.status = ?"
+            params.append(status_filter)
+    query += " ORDER BY va.applied_at DESC"
     applications = conn.execute(query, params).fetchall() if club_ids else []
     conn.close()
 
     return render_template('secretary_applications.html',
                            admin=admin, assigned_clubs=assigned_clubs, club=active_club,
                            unread_notif_count=unread_notif_count, active_page='applications',
-                           applications=applications, pos_filter=pos_filter)
+                           applications=applications, status_filter=status_filter)
 
 
 @app.route('/secretary/applications/<int:app_id>/decision', methods=['POST'])
 def secretary_application_decision(app_id):
-    """Secretary can ONLY approve/reject Coordinator applications; Volunteer goes to Coordinator, Secretary goes to President."""
+    """Secretary can ONLY approve/reject Coordinator applications for their assigned club."""
     admin, assigned_clubs, _, _ = get_current_secretary()
     if not admin:
         return redirect(url_for('unified_login'))
@@ -1825,13 +1834,18 @@ def secretary_application_decision(app_id):
     app_rec = conn.execute("SELECT va.*, c.name as club_name FROM volunteer_applications va JOIN clubs c ON va.club_id = c.id WHERE va.id = ?", (app_id,)).fetchone()
     if not app_rec or app_rec['club_id'] not in get_secretary_club_ids(assigned_clubs):
         conn.close()
-        flash("Application not found for your assigned club.", "danger")
-        return redirect(url_for('secretary_applications'))
+        flash("Unauthorized: Application not found for your assigned club.", "danger")
+        return redirect(url_for('secretary_applications')), 403
 
-    pos_type = app_rec['applied_position'] or 'Volunteer'
+    pos_type = (app_rec['applied_position'] or 'Volunteer').strip()
     if pos_type != 'Coordinator':
         conn.close()
         flash(f"Authority Rule: {pos_type} applications must be approved by {AUTHORITY_BY_POSITION.get(pos_type, 'higher authority')}.", "danger")
+        return redirect(url_for('secretary_applications')), 403
+
+    if app_rec['assigned_approver_id'] and app_rec['assigned_approver_id'] != admin['id']:
+        conn.close()
+        flash("Unauthorized: This Coordinator application is assigned to another Secretary.", "danger")
         return redirect(url_for('secretary_applications')), 403
 
     student = conn.execute("SELECT * FROM students WHERE id = ?", (app_rec['student_id'],)).fetchone()
@@ -1844,9 +1858,10 @@ def secretary_application_decision(app_id):
         conn.execute("""
             UPDATE volunteer_applications
             SET status = 'Accepted', final_decision = 'Accepted', coordinator_remarks = ?,
-                evaluated_by = ?, evaluated_at = CURRENT_TIMESTAMP, result_published_at = CURRENT_TIMESTAMP
+                evaluated_by = ?, evaluated_by_id = ?, assigned_approver_id = COALESCE(assigned_approver_id, ?),
+                evaluated_at = CURRENT_TIMESTAMP, decision_timestamp = CURRENT_TIMESTAMP, result_published_at = CURRENT_TIMESTAMP
             WHERE id = ?
-        """, (remarks or 'Selected as Club Coordinator', admin['full_name'], app_id))
+        """, (remarks or 'Selected as Club Coordinator', admin['full_name'], admin['id'], admin['id'], app_id))
         if app_rec['position_id']:
             conn.execute("UPDATE volunteer_positions SET vacancies = CASE WHEN vacancies > 0 THEN vacancies - 1 ELSE 0 END WHERE id = ?", (app_rec['position_id'],))
         log_app_history(conn, app_id, 'Accepted', remarks or f"Promoted to Club Coordinator ({uname})", 'Club Secretary', admin['id'])
@@ -1860,9 +1875,10 @@ def secretary_application_decision(app_id):
         conn.execute("""
             UPDATE volunteer_applications
             SET status = 'Rejected', final_decision = 'Rejected', coordinator_remarks = ?,
-                evaluated_by = ?, evaluated_at = CURRENT_TIMESTAMP, result_published_at = CURRENT_TIMESTAMP
+                evaluated_by = ?, evaluated_by_id = ?, assigned_approver_id = COALESCE(assigned_approver_id, ?),
+                evaluated_at = CURRENT_TIMESTAMP, decision_timestamp = CURRENT_TIMESTAMP, result_published_at = CURRENT_TIMESTAMP
             WHERE id = ?
-        """, (remarks or 'Not selected', admin['full_name'], app_id))
+        """, (remarks or 'Not selected', admin['full_name'], admin['id'], admin['id'], app_id))
         log_app_history(conn, app_id, 'Rejected', remarks or 'Rejected by Secretary', 'Club Secretary', admin['id'])
         conn.execute("""
             INSERT INTO notifications (student_id, club_id, title, message, type, link)
@@ -3755,9 +3771,10 @@ def admin_president_application_decision(app_id):
         conn.execute("""
             UPDATE volunteer_applications
             SET status = 'Accepted', final_decision = 'Accepted', coordinator_remarks = ?,
-                evaluated_by = ?, evaluated_at = CURRENT_TIMESTAMP, result_published_at = CURRENT_TIMESTAMP
+                evaluated_by = ?, evaluated_by_id = ?, assigned_approver_id = COALESCE(assigned_approver_id, ?),
+                evaluated_at = CURRENT_TIMESTAMP, decision_timestamp = CURRENT_TIMESTAMP, result_published_at = CURRENT_TIMESTAMP
             WHERE id = ?
-        """, (remarks or 'Appointed as Club President by Faculty Admin', admin['full_name'], app_id))
+        """, (remarks or 'Appointed as Club President by Faculty Admin', admin['full_name'], admin['id'], admin['id'], app_id))
         log_app_history(conn, app_id, 'Accepted', f"Appointed Club President ({uname})", 'Faculty Admin', admin['id'])
         conn.execute("""
             INSERT INTO notifications (student_id, club_id, title, message, type, link)
@@ -3769,12 +3786,13 @@ def admin_president_application_decision(app_id):
         conn.execute("""
             UPDATE volunteer_applications
             SET status = 'Rejected', final_decision = 'Rejected', coordinator_remarks = ?,
-                evaluated_by = ?, evaluated_at = CURRENT_TIMESTAMP, result_published_at = CURRENT_TIMESTAMP
+                evaluated_by = ?, evaluated_by_id = ?, assigned_approver_id = COALESCE(assigned_approver_id, ?),
+                evaluated_at = CURRENT_TIMESTAMP, decision_timestamp = CURRENT_TIMESTAMP, result_published_at = CURRENT_TIMESTAMP
             WHERE id = ?
-        """, (remarks or 'Not selected', admin['full_name'], app_id))
+        """, (remarks or 'Not selected', admin['full_name'], admin['id'], admin['id'], app_id))
         log_app_history(conn, app_id, 'Rejected', remarks or 'Rejected by Faculty Admin', 'Faculty Admin', admin['id'])
-        conn.execute("INSERT INTO notifications (student_id, club_id, title, message, type) VALUES (?, ?, 'President Application Update', ?, 'warning')",
-                     (student['id'], app_rec['club_id'], f"Your President application for {app_rec['club_name']} was rejected."))
+        conn.execute("INSERT INTO notifications (student_id, club_id, title, message, type, link) VALUES (?, ?, 'President Application Update', ?, 'warning', '/my-applications')",
+                     (student['id'], app_rec['club_id'], f"Your President application for {app_rec['club_name']} was rejected. {remarks}"))
         flash("President application rejected.", "info")
 
     log_faculty_audit(conn, admin, f"President Application {decision}", f"{student['name']} for {app_rec['club_name']}", related_club_id=app_rec['club_id'])
@@ -4139,26 +4157,28 @@ def get_current_president():
         return None, None, 0
     conn = get_db_connection()
     admin = conn.execute("SELECT * FROM admins WHERE id = ? AND status = 'Active'", (session['admin_id'],)).fetchone()
-    if not admin or admin['role'] not in ['Club President', 'President']:
+    if not admin or admin['role'] not in ['Club President', 'President'] or not admin['assigned_club_id']:
         conn.close()
         return None, None, 0
-    cid = admin['assigned_club_id'] or 2
-    club = conn.execute("SELECT * FROM clubs WHERE id = ?", (cid,)).fetchone()
-    unread_notifs = conn.execute("SELECT COUNT(*) as cnt FROM notifications WHERE admin_id = ? AND is_read = 0", (admin['id'],)).fetchone()['cnt']
-    unread_msgs = conn.execute("SELECT COUNT(*) as cnt FROM messages WHERE receiver_admin_id = ? AND is_read = 0", (admin['id'],)).fetchone()['cnt']
+    club = conn.execute("SELECT * FROM clubs WHERE id = ?", (admin['assigned_club_id'],)).fetchone()
+    if not club:
+        conn.close()
+        return None, None, 0
+    unread_n = conn.execute("SELECT COUNT(*) as cnt FROM notifications WHERE admin_id = ? AND is_read = 0", (admin['id'],)).fetchone()['cnt']
+    unread_m = conn.execute("SELECT COUNT(*) as cnt FROM messages WHERE receiver_admin_id = ? AND is_read = 0", (admin['id'],)).fetchone()['cnt']
     conn.close()
-    return admin, club, unread_notifs + unread_msgs
+    return admin, club, unread_n + unread_m
 
 
 @app.route('/president/dashboard')
 def president_dashboard():
     """President Dashboard: Real Club & Leadership Names, Team Directory, Secretary Apps, Requirements & Events."""
     admin, club, unread_notif_count = get_current_president()
-    if not admin:
+    if not admin or not club:
         flash("Access Denied: Requires active Club President credentials.", "danger")
         return redirect(url_for('unified_login'))
 
-    cid = club['id'] if club else 2
+    cid = club['id']
     conn = get_db_connection()
     leaders = resolve_club_leadership(conn, club) if club else {'president_name': admin['full_name'], 'secretary_name': 'Pending Assignment', 'coordinator_names': 'Pending Assignment'}
     secretary = leaders['secretary']
@@ -4412,21 +4432,25 @@ def president_review_requirement(pos_id):
 
 @app.route('/president/secretary-applications')
 def president_secretary_applications():
-    """President reviews Third Year Secretary Applications."""
+    """President reviews Secretary Applications strictly scoped to their assigned club and approver ID."""
     admin, club, unread_notif_count = get_current_president()
-    if not admin:
+    if not admin or not club:
         return redirect(url_for('unified_login'))
     conn = get_db_connection()
     applications = conn.execute("""
         SELECT va.*, s.name as student_name, s.roll_no as student_code, s.email as student_email,
                s.department as student_dept, s.year as student_year, s.profile_picture as student_photo,
+               COALESCE(NULLIF(va.resume_path, ''), s.resume_url) as effective_resume_path,
                COALESCE(vp.title, va.preferred_position, 'Secretary') as req_title
         FROM volunteer_applications va
         JOIN students s ON va.student_id = s.id
         LEFT JOIN volunteer_positions vp ON va.position_id = vp.id
-        WHERE va.club_id = ? AND va.applied_position = 'Secretary'
+        WHERE va.club_id = ?
+          AND COALESCE(NULLIF(TRIM(va.applied_position), ''), 'Volunteer') = 'Secretary'
+          AND COALESCE(NULLIF(TRIM(va.approving_authority_role), ''), 'President') = 'President'
+          AND (va.assigned_approver_id = ? OR va.assigned_approver_id IS NULL)
         ORDER BY va.applied_at DESC
-    """, (club['id'],)).fetchall()
+    """, (club['id'], admin['id'])).fetchall()
     conn.close()
     return render_template('president_secretary_applications.html',
                            admin=admin, club=club, unread_notif_count=unread_notif_count,
@@ -4436,17 +4460,17 @@ def president_secretary_applications():
 @app.route('/president/secretary-applications/<int:app_id>/decision', methods=['POST'])
 def president_secretary_decision(app_id):
     admin, club, _ = get_current_president()
-    if not admin:
+    if not admin or not club:
         return redirect(url_for('unified_login'))
     decision = request.form.get('decision', '').strip()
     remarks = request.form.get('remarks', '').strip()
 
     conn = get_db_connection()
     app_rec = conn.execute("SELECT * FROM volunteer_applications WHERE id = ? AND club_id = ? AND applied_position = 'Secretary'", (app_id, club['id'])).fetchone()
-    if not app_rec:
+    if not app_rec or (app_rec['assigned_approver_id'] and app_rec['assigned_approver_id'] != admin['id']):
         conn.close()
-        flash("Secretary application not found for your assigned club.", "danger")
-        return redirect(url_for('president_secretary_applications'))
+        flash("Unauthorized: Secretary application not found for your assigned club.", "danger")
+        return redirect(url_for('president_secretary_applications')), 403
 
     student = conn.execute("SELECT * FROM students WHERE id = ?", (app_rec['student_id'],)).fetchone()
     if is_self_application(admin, student):
@@ -4458,9 +4482,10 @@ def president_secretary_decision(app_id):
         conn.execute("""
             UPDATE volunteer_applications
             SET status = 'Accepted', final_decision = 'Accepted', coordinator_remarks = ?,
-                evaluated_by = ?, evaluated_at = CURRENT_TIMESTAMP, result_published_at = CURRENT_TIMESTAMP
+                evaluated_by = ?, evaluated_by_id = ?, assigned_approver_id = COALESCE(assigned_approver_id, ?),
+                evaluated_at = CURRENT_TIMESTAMP, decision_timestamp = CURRENT_TIMESTAMP, result_published_at = CURRENT_TIMESTAMP
             WHERE id = ?
-        """, (remarks or 'Selected as Club Secretary', admin['full_name'], app_id))
+        """, (remarks or 'Selected as Club Secretary', admin['full_name'], admin['id'], admin['id'], app_id))
         if app_rec['position_id']:
             conn.execute("UPDATE volunteer_positions SET vacancies = CASE WHEN vacancies > 0 THEN vacancies - 1 ELSE 0 END WHERE id = ?", (app_rec['position_id'],))
         log_app_history(conn, app_id, 'Accepted', f"Selected as Club Secretary ({uname})", 'Club President', admin['id'])
@@ -4468,18 +4493,16 @@ def president_secretary_decision(app_id):
             INSERT INTO notifications (student_id, club_id, title, message, type, link)
             VALUES (?, ?, 'Secretary Application Accepted!', ?, 'success', '/my-applications')
         """, (student['id'], club['id'], f"Congratulations! You are ACCEPTED as Secretary of {club['name']}. Login as Club Secretary using '{uname}' or '{student['email']}'."))
-        for fa in conn.execute("SELECT id FROM admins WHERE role = 'Faculty Admin' AND status = 'Active'").fetchall():
-            conn.execute("INSERT INTO notifications (admin_id, club_id, title, message, type) VALUES (?, ?, 'Secretary Selected by President', ?, 'info')",
-                         (fa['id'], club['id'], f"President {admin['full_name']} selected {student['name']} as Secretary for {club['name']}."))
         flash(f"Accepted {student['name']} as Club Secretary!", "success")
     elif decision == 'Reject':
         conn.execute("""
             UPDATE volunteer_applications SET status = 'Rejected', final_decision = 'Rejected', coordinator_remarks = ?,
-                evaluated_by = ?, evaluated_at = CURRENT_TIMESTAMP, result_published_at = CURRENT_TIMESTAMP
+                evaluated_by = ?, evaluated_by_id = ?, assigned_approver_id = COALESCE(assigned_approver_id, ?),
+                evaluated_at = CURRENT_TIMESTAMP, decision_timestamp = CURRENT_TIMESTAMP, result_published_at = CURRENT_TIMESTAMP
             WHERE id = ?
-        """, (remarks or 'Not selected', admin['full_name'], app_id))
+        """, (remarks or 'Not selected', admin['full_name'], admin['id'], admin['id'], app_id))
         log_app_history(conn, app_id, 'Rejected', remarks or 'Rejected by President', 'Club President', admin['id'])
-        conn.execute("INSERT INTO notifications (student_id, club_id, title, message, type) VALUES (?, ?, 'Secretary Application Update', ?, 'warning')",
+        conn.execute("INSERT INTO notifications (student_id, club_id, title, message, type, link) VALUES (?, ?, 'Secretary Application Update', ?, 'warning', '/my-applications')",
                      (student['id'], club['id'], f"Your Secretary application for {club['name']} was rejected. {remarks}"))
         flash("Secretary application rejected.", "info")
 
@@ -4678,11 +4701,17 @@ def coordinator_dashboard():
     la = conn.execute("SELECT responsibility FROM leadership_appointments WHERE admin_id = ? AND status = 'Active' ORDER BY id DESC LIMIT 1", (admin['id'],)).fetchone()
     active_responsibility = (la['responsibility'] if la and la['responsibility'] else f"Volunteer Recruitment, Requirement Tracking & Event Operations for {club['name']}")
 
-    vol_filter = "club_id = ? AND COALESCE(NULLIF(TRIM(applied_position), ''), 'Volunteer') IN ('Volunteer', 'Club Volunteer')"
-    total_volunteers = conn.execute(f"SELECT COUNT(*) as cnt FROM volunteer_applications WHERE {vol_filter} AND status IN ('Accepted', 'Selected')", (cid,)).fetchone()['cnt']
-    received_apps = conn.execute(f"SELECT COUNT(*) as cnt FROM volunteer_applications WHERE {vol_filter}", (cid,)).fetchone()['cnt']
-    pending_apps_cnt = conn.execute(f"SELECT COUNT(*) as cnt FROM volunteer_applications WHERE {vol_filter} AND status IN ('Pending', 'Submitted', 'Under Review')", (cid,)).fetchone()['cnt']
-    rejected_apps_cnt = conn.execute(f"SELECT COUNT(*) as cnt FROM volunteer_applications WHERE {vol_filter} AND status = 'Rejected'", (cid,)).fetchone()['cnt']
+    vol_filter = """
+        club_id = ?
+        AND COALESCE(NULLIF(TRIM(applied_position), ''), 'Volunteer') IN ('Volunteer', 'Club Volunteer')
+        AND COALESCE(NULLIF(TRIM(approving_authority_role), ''), 'Coordinator') = 'Coordinator'
+        AND (assigned_approver_id = ? OR (assigned_approver_id IS NULL AND (coordinator_id = ? OR coordinator_id IS NULL)))
+    """
+    aid = admin['id']
+    total_volunteers = conn.execute(f"SELECT COUNT(*) as cnt FROM volunteer_applications WHERE {vol_filter} AND status IN ('Accepted', 'Selected')", (cid, aid, aid)).fetchone()['cnt']
+    received_apps = conn.execute(f"SELECT COUNT(*) as cnt FROM volunteer_applications WHERE {vol_filter}", (cid, aid, aid)).fetchone()['cnt']
+    pending_apps_cnt = conn.execute(f"SELECT COUNT(*) as cnt FROM volunteer_applications WHERE {vol_filter} AND status IN ('Pending', 'Submitted', 'Under Review')", (cid, aid, aid)).fetchone()['cnt']
+    rejected_apps_cnt = conn.execute(f"SELECT COUNT(*) as cnt FROM volunteer_applications WHERE {vol_filter} AND status = 'Rejected'", (cid, aid, aid)).fetchone()['cnt']
 
     new_requirements = conn.execute("""
         SELECT vp.*,
@@ -4867,7 +4896,7 @@ def coordinator_delete_requirement(pos_id):
 
 @app.route('/coordinator/applications')
 def coordinator_applications():
-    """Coordinator Received Volunteer Applications with status filter, resume preview/download, and message shortcuts."""
+    """Coordinator Received Volunteer Applications strictly scoped to assigned club, authority level, and approver ID."""
     admin, club, unread_notif_count = get_current_coordinator()
     if not admin or not club:
         return redirect(url_for('unified_login'))
@@ -4883,14 +4912,19 @@ def coordinator_applications():
         JOIN students s ON va.student_id = s.id
         JOIN clubs c ON va.club_id = c.id
         LEFT JOIN volunteer_positions vp ON va.position_id = vp.id
-        WHERE va.club_id = ? AND COALESCE(NULLIF(TRIM(va.applied_position), ''), 'Volunteer') IN ('Volunteer', 'Club Volunteer')
+        WHERE va.club_id = ?
+          AND COALESCE(NULLIF(TRIM(va.applied_position), ''), 'Volunteer') IN ('Volunteer', 'Club Volunteer')
+          AND COALESCE(NULLIF(TRIM(va.approving_authority_role), ''), 'Coordinator') = 'Coordinator'
+          AND (va.assigned_approver_id = ? OR (va.assigned_approver_id IS NULL AND (va.coordinator_id = ? OR va.coordinator_id IS NULL)))
     """
-    params = [club['id']]
+    params = [club['id'], admin['id'], admin['id']]
     if status_filter and status_filter != 'All':
         if status_filter == 'Pending':
             q += " AND va.status IN ('Pending', 'Submitted', 'Under Review')"
         elif status_filter == 'Accepted':
             q += " AND va.status IN ('Accepted', 'Selected')"
+        elif status_filter == 'Selected':
+            q += " AND va.status = 'Selected'"
         else:
             q += " AND va.status = ?"
             params.append(status_filter)
@@ -4917,12 +4951,16 @@ def coordinator_application_detail(app_id):
         JOIN students s ON va.student_id = s.id
         LEFT JOIN volunteer_positions vp ON va.position_id = vp.id
         JOIN clubs c ON va.club_id = c.id
-        WHERE va.id = ? AND va.club_id = ? AND COALESCE(NULLIF(TRIM(va.applied_position), ''), 'Volunteer') IN ('Volunteer', 'Club Volunteer')
-    """, (app_id, club['id'])).fetchone()
+        WHERE va.id = ?
+          AND va.club_id = ?
+          AND COALESCE(NULLIF(TRIM(va.applied_position), ''), 'Volunteer') IN ('Volunteer', 'Club Volunteer')
+          AND COALESCE(NULLIF(TRIM(va.approving_authority_role), ''), 'Coordinator') = 'Coordinator'
+          AND (va.assigned_approver_id = ? OR (va.assigned_approver_id IS NULL AND (va.coordinator_id = ? OR va.coordinator_id IS NULL)))
+    """, (app_id, club['id'], admin['id'], admin['id'])).fetchone()
     if not app_rec:
         conn.close()
-        flash("Volunteer application not found for your assigned club.", "danger")
-        return redirect(url_for('coordinator_applications'))
+        flash("Unauthorized: Application not found for your assigned club or coordinator account.", "danger")
+        return redirect(url_for('coordinator_applications')), 403
 
     if not app_rec['viewed_by_coordinator']:
         conn.execute("UPDATE volunteer_applications SET viewed_by_coordinator = 1, viewed_at = CURRENT_TIMESTAMP WHERE id = ?", (app_id,))
@@ -4935,7 +4973,7 @@ def coordinator_application_detail(app_id):
 
 @app.route('/coordinator/applications/<int:app_id>/action', methods=['POST'])
 def coordinator_application_action(app_id):
-    """Coordinator sets Accept, Reject, or Pending status on Volunteer Applications with Self-Approval Guard."""
+    """Coordinator sets Accept, Reject, Selected, or Pending status on assigned Volunteer Applications."""
     admin, club, _ = get_current_coordinator()
     if not admin or not club:
         return redirect(url_for('unified_login'))
@@ -4943,10 +4981,16 @@ def coordinator_application_action(app_id):
     remarks = request.form.get('remarks', '').strip()
 
     conn = get_db_connection()
-    app_rec = conn.execute("SELECT * FROM volunteer_applications WHERE id = ? AND club_id = ?", (app_id, club['id'])).fetchone()
-    if not app_rec or (app_rec['applied_position'] or 'Volunteer').strip() not in ('Volunteer', 'Club Volunteer', ''):
+    app_rec = conn.execute("""
+        SELECT * FROM volunteer_applications
+        WHERE id = ? AND club_id = ?
+          AND COALESCE(NULLIF(TRIM(applied_position), ''), 'Volunteer') IN ('Volunteer', 'Club Volunteer')
+          AND COALESCE(NULLIF(TRIM(approving_authority_role), ''), 'Coordinator') = 'Coordinator'
+          AND (assigned_approver_id = ? OR (assigned_approver_id IS NULL AND (coordinator_id = ? OR coordinator_id IS NULL)))
+    """, (app_id, club['id'], admin['id'], admin['id'])).fetchone()
+    if not app_rec:
         conn.close()
-        flash("Unauthorized: Coordinator can only manage Volunteer applications for their assigned club.", "danger")
+        flash("Unauthorized: Coordinator can only manage Volunteer applications assigned to them for their club.", "danger")
         return redirect(url_for('coordinator_applications')), 403
 
     student = conn.execute("SELECT * FROM students WHERE id = ?", (app_rec['student_id'],)).fetchone()
@@ -4955,44 +4999,56 @@ def coordinator_application_action(app_id):
         flash("Security Rule: You cannot approve or reject your own application.", "danger")
         return redirect(url_for('coordinator_applications')), 403
 
-    if action == 'Accept':
+    if action in ('Accept', 'Selected'):
+        new_st = 'Selected' if action == 'Selected' else 'Accepted'
         conn.execute("""
             UPDATE volunteer_applications
-            SET status = 'Accepted', final_decision = 'Accepted', coordinator_remarks = ?,
-                evaluated_by = ?, evaluated_at = CURRENT_TIMESTAMP, result_published_at = CURRENT_TIMESTAMP
+            SET status = ?, final_decision = ?, coordinator_remarks = ?,
+                evaluated_by = ?, evaluated_by_id = ?,
+                assigned_approver_id = COALESCE(assigned_approver_id, ?),
+                coordinator_id = COALESCE(coordinator_id, ?),
+                evaluated_at = CURRENT_TIMESTAMP, decision_timestamp = CURRENT_TIMESTAMP, result_published_at = CURRENT_TIMESTAMP
             WHERE id = ?
-        """, (remarks or 'Accepted as Club Volunteer', admin['full_name'], app_id))
-        log_app_history(conn, app_id, 'Accepted', remarks or 'Accepted by Coordinator', 'Club Coordinator', admin['id'])
+        """, (new_st, new_st, remarks or 'Accepted as Club Volunteer', admin['full_name'], admin['id'], admin['id'], admin['id'], app_id))
+        log_app_history(conn, app_id, new_st, remarks or f'{new_st} by Coordinator', 'Club Coordinator', admin['id'])
         conn.execute("""
             INSERT INTO notifications (student_id, club_id, title, message, type, link)
             VALUES (?, ?, 'Volunteer Application Accepted!', ?, 'success', '/my-applications')
-        """, (app_rec['student_id'], club['id'], f"Your Volunteer application for {club['name']} was ACCEPTED by {admin['full_name']}! {remarks}"))
-        flash("Volunteer application ACCEPTED!", "success")
+        """, (app_rec['student_id'], club['id'], f"Your Volunteer application for {club['name']} was {new_st.upper()} by {admin['full_name']}! {remarks}"))
+        flash(f"Volunteer application {new_st.upper()}!", "success")
     elif action == 'Reject':
+        rej_note = remarks or 'Rejected by Coordinator'
         conn.execute("""
             UPDATE volunteer_applications
             SET status = 'Rejected', final_decision = 'Rejected', coordinator_remarks = ?,
-                evaluated_by = ?, evaluated_at = CURRENT_TIMESTAMP, result_published_at = CURRENT_TIMESTAMP
+                evaluated_by = ?, evaluated_by_id = ?,
+                assigned_approver_id = COALESCE(assigned_approver_id, ?),
+                coordinator_id = COALESCE(coordinator_id, ?),
+                evaluated_at = CURRENT_TIMESTAMP, decision_timestamp = CURRENT_TIMESTAMP, result_published_at = CURRENT_TIMESTAMP
             WHERE id = ?
-        """, (remarks or 'Rejected by Coordinator', admin['full_name'], app_id))
-        log_app_history(conn, app_id, 'Rejected', remarks or 'Rejected by Coordinator', 'Club Coordinator', admin['id'])
+        """, (rej_note, admin['full_name'], admin['id'], admin['id'], admin['id'], app_id))
+        log_app_history(conn, app_id, 'Rejected', rej_note, 'Club Coordinator', admin['id'])
         conn.execute("""
             INSERT INTO notifications (student_id, club_id, title, message, type, link)
             VALUES (?, ?, 'Volunteer Application Update', ?, 'warning', '/my-applications')
-        """, (app_rec['student_id'], club['id'], f"Your Volunteer application for {club['name']} was REJECTED. {remarks}"))
+        """, (app_rec['student_id'], club['id'], f"Your Volunteer application for {club['name']} was REJECTED. Remarks: {rej_note}"))
         flash("Volunteer application rejected.", "info")
     elif action == 'Pending':
+        pend_note = remarks or 'Marked Pending Review'
         conn.execute("""
             UPDATE volunteer_applications
             SET status = 'Pending', final_decision = 'Pending', coordinator_remarks = ?,
-                evaluated_by = ?, evaluated_at = CURRENT_TIMESTAMP
+                evaluated_by = ?, evaluated_by_id = ?,
+                assigned_approver_id = COALESCE(assigned_approver_id, ?),
+                coordinator_id = COALESCE(coordinator_id, ?),
+                evaluated_at = CURRENT_TIMESTAMP, decision_timestamp = CURRENT_TIMESTAMP
             WHERE id = ?
-        """, (remarks or 'Marked Pending Review', admin['full_name'], app_id))
-        log_app_history(conn, app_id, 'Pending', remarks or 'Marked Pending by Coordinator', 'Club Coordinator', admin['id'])
+        """, (pend_note, admin['full_name'], admin['id'], admin['id'], admin['id'], app_id))
+        log_app_history(conn, app_id, 'Pending', pend_note, 'Club Coordinator', admin['id'])
         conn.execute("""
             INSERT INTO notifications (student_id, club_id, title, message, type, link)
             VALUES (?, ?, 'Application Status Updated to Pending', ?, 'info', '/my-applications')
-        """, (app_rec['student_id'], club['id'], f"Your Volunteer application for {club['name']} is under review (Pending). {remarks}"))
+        """, (app_rec['student_id'], club['id'], f"Your Volunteer application for {club['name']} is under review (Pending). {pend_note}"))
         flash("Application marked Pending review.", "info")
 
     if app_rec['position_id']:
@@ -5491,32 +5547,46 @@ def student_club_detail(club_id):
                            unread_notifs_count=unread_count, unread_msgs_count=unread_msgs_count, active_page='explore_clubs')
 
 
-def _route_new_application_notifications(conn, student, club_id, club_name, req_pos_type, app_code, authority_role):
-    """Notify Student and Exact Approving Authority (Coordinator/Secretary/President/Faculty Admin)."""
+def _route_new_application_notifications(conn, student, club_id, club_name, req_pos_type, app_code, authority_role, approver_id=None, new_app_id=None):
+    """Notify Student and ONLY the Exact Assigned Approving Authority (Coordinator/Secretary/President/Faculty Admin)."""
     conn.execute("""
         INSERT INTO notifications (student_id, club_id, title, message, type, link)
         VALUES (?, ?, 'Application Submitted', ?, 'success', '/my-applications')
     """, (student['id'], club_id, f"Your {req_pos_type} application ({app_code}) for {club_name} was received and forwarded to {authority_role}."))
 
-    if req_pos_type == 'Volunteer':
-        for co in conn.execute("SELECT id FROM admins WHERE assigned_club_id = ? AND role IN ('Club Coordinator', 'Coordinator') AND status = 'Active'", (club_id,)).fetchall():
-            conn.execute("INSERT INTO notifications (admin_id, club_id, title, message, type, link) VALUES (?, ?, 'New Volunteer Application', ?, 'info', '/coordinator/applications')",
-                         (co['id'], club_id, f"{student['name']} applied for Volunteer in {club_name}."))
+    if req_pos_type in ('Volunteer', 'Club Volunteer'):
+        link = f"/coordinator/applications/{new_app_id}" if new_app_id else "/coordinator/applications"
+        if approver_id:
+            targets = [approver_id]
+        else:
+            targets = [r['id'] for r in conn.execute("SELECT id FROM admins WHERE assigned_club_id = ? AND role IN ('Club Coordinator', 'Coordinator') AND status = 'Active'", (club_id,)).fetchall()]
+        for tid in targets:
+            conn.execute("INSERT INTO notifications (admin_id, club_id, title, message, type, link) VALUES (?, ?, 'New Volunteer Application', ?, 'info', ?)",
+                         (tid, club_id, f"{student['name']} applied for Volunteer ({app_code}) in {club_name}.", link))
     elif req_pos_type == 'Coordinator':
-        for sc in conn.execute("SELECT id FROM admins WHERE status = 'Active' AND ((assigned_club_id = ? AND role IN ('Club Secretary', 'Secretary')) OR id IN (SELECT secretary_id FROM secretary_club_assignments WHERE club_id = ?))", (club_id, club_id)).fetchall():
+        if approver_id:
+            targets = [approver_id]
+        else:
+            targets = [r['id'] for r in conn.execute("SELECT id FROM admins WHERE status = 'Active' AND role IN ('Club Secretary', 'Secretary') AND (assigned_club_id = ? OR (assigned_club_id IS NULL AND id IN (SELECT secretary_id FROM secretary_club_assignments WHERE club_id = ?)))", (club_id, club_id)).fetchall()]
+        for tid in targets:
             conn.execute("INSERT INTO notifications (admin_id, club_id, title, message, type, link) VALUES (?, ?, 'New Coordinator Application', ?, 'info', '/secretary/applications')",
-                         (sc['id'], club_id, f"{student['name']} applied for Coordinator in {club_name}."))
+                         (tid, club_id, f"{student['name']} applied for Coordinator ({app_code}) in {club_name}."))
     elif req_pos_type == 'Secretary':
-        for pr in conn.execute("SELECT id FROM admins WHERE assigned_club_id = ? AND role IN ('Club President', 'President') AND status = 'Active'", (club_id,)).fetchall():
+        if approver_id:
+            targets = [approver_id]
+        else:
+            targets = [r['id'] for r in conn.execute("SELECT id FROM admins WHERE assigned_club_id = ? AND role IN ('Club President', 'President') AND status = 'Active'", (club_id,)).fetchall()]
+        for tid in targets:
             conn.execute("INSERT INTO notifications (admin_id, club_id, title, message, type, link) VALUES (?, ?, 'New Secretary Application', ?, 'info', '/president/secretary-applications')",
-                         (pr['id'], club_id, f"{student['name']} applied for Secretary in {club_name}."))
-        for fa in conn.execute("SELECT id FROM admins WHERE role = 'Faculty Admin' AND status = 'Active'").fetchall():
-            conn.execute("INSERT INTO notifications (admin_id, club_id, title, message, type, link) VALUES (?, ?, 'New Secretary Application Submitted', ?, 'info', '/admin/applications')",
-                         (fa['id'], club_id, f"{student['name']} applied for Secretary in {club_name}."))
+                         (tid, club_id, f"{student['name']} applied for Secretary ({app_code}) in {club_name}."))
     elif req_pos_type == 'President':
-        for fa in conn.execute("SELECT id FROM admins WHERE role = 'Faculty Admin' AND status = 'Active'").fetchall():
+        if approver_id:
+            targets = [approver_id]
+        else:
+            targets = [r['id'] for r in conn.execute("SELECT id FROM admins WHERE role IN ('Faculty Admin', 'Admin') AND status = 'Active'").fetchall()]
+        for tid in targets:
             conn.execute("INSERT INTO notifications (admin_id, club_id, title, message, type, link) VALUES (?, ?, 'New President Application', ?, 'info', '/admin/presidents')",
-                         (fa['id'], club_id, f"{student['name']} applied for Club President of {club_name}."))
+                         (tid, club_id, f"{student['name']} applied for Club President ({app_code}) of {club_name}."))
 
 
 @app.route('/apply-volunteer/<int:position_id>', methods=['GET', 'POST'])
@@ -5579,17 +5649,18 @@ def student_apply_requirement(position_id):
                                    student=student, pos=pos, norm_year=norm_year, eligible_pos=eligible_pos,
                                    unread_notifs_count=unread_count, active_page='eligible_positions')
 
-        authority_role = AUTHORITY_BY_POSITION[req_pos_type]
+        approver_id, authority_role = resolve_application_approver(conn, pos['club_id'], req_pos_type, position_id)
+        assigned_coord_id = approver_id if req_pos_type in ('Volunteer', 'Club Volunteer') else None
         cur = conn.cursor()
         cur.execute("""
             INSERT INTO volunteer_applications (
-                student_id, club_id, position_id, event_id, status, applied_position,
+                student_id, club_id, position_id, coordinator_id, assigned_approver_id, event_id, status, applied_position,
                 approving_authority_role, student_year_normalized, preferred_position,
                 academic_year, department, prn_number, roll_number, branch, division,
                 applicant_photo, resume_filename, resume_path, skills, experience,
                 why_join_club, additional_info, viewed_by_coordinator
-            ) VALUES (?, ?, ?, ?, 'Pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
-        """, (student_id, pos['club_id'], position_id, pos['event_id'], req_pos_type, authority_role, norm_year,
+            ) VALUES (?, ?, ?, ?, ?, ?, 'Pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
+        """, (student_id, pos['club_id'], position_id, assigned_coord_id, approver_id, pos['event_id'], req_pos_type, authority_role, norm_year,
               pos['title'], norm_year, student['department'], student['roll_no'], student['class_roll_no'],
               student['branch'] or student['department'], student['division'], student['profile_picture'],
               resume_name, resume_path, skills_exp, skills_exp, why_join, additional_info))
@@ -5597,7 +5668,7 @@ def student_apply_requirement(position_id):
         app_code = f"APP-2026-{pos['club_id']}-{new_app_id:04d}"
         conn.execute("UPDATE volunteer_applications SET application_code = ? WHERE id = ?", (app_code, new_app_id))
         log_app_history(conn, new_app_id, 'Pending', f"Applied for {req_pos_type} ({pos['title']})", 'Student', student_id)
-        _route_new_application_notifications(conn, student, pos['club_id'], pos['club_name'], req_pos_type, app_code, authority_role)
+        _route_new_application_notifications(conn, student, pos['club_id'], pos['club_name'], req_pos_type, app_code, authority_role, approver_id=approver_id, new_app_id=new_app_id)
 
         conn.commit()
         conn.close()
@@ -5670,18 +5741,19 @@ def student_club_register(club_id):
             """, (club_id, selected_role)).fetchone()
             matched_pos_id = matched_pos['id'] if matched_pos else None
             pref_title = matched_pos['title'] if matched_pos else f"Club {selected_role}"
-            authority_role = AUTHORITY_BY_POSITION[selected_role]
+            approver_id, authority_role = resolve_application_approver(conn, club_id, selected_role, matched_pos_id)
+            assigned_coord_id = approver_id if selected_role in ('Volunteer', 'Club Volunteer') else None
 
             cur = conn.cursor()
             cur.execute("""
                 INSERT INTO volunteer_applications (
-                    student_id, club_id, position_id, status, applied_position,
+                    student_id, club_id, position_id, coordinator_id, assigned_approver_id, status, applied_position,
                     approving_authority_role, student_year_normalized, preferred_position,
                     academic_year, department, prn_number, roll_number, branch, division,
                     applicant_photo, resume_filename, resume_path, skills, experience,
                     why_join_club, additional_info, viewed_by_coordinator
-                ) VALUES (?, ?, ?, 'Pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
-            """, (student_id, club_id, matched_pos_id, selected_role, authority_role, norm_year, pref_title,
+                ) VALUES (?, ?, ?, ?, ?, 'Pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
+            """, (student_id, club_id, matched_pos_id, assigned_coord_id, approver_id, selected_role, authority_role, norm_year, pref_title,
                   norm_year, student['department'], student['roll_no'], student['class_roll_no'],
                   student['branch'] or student['department'], student['division'], student['profile_picture'],
                   resume_name, resume_path, skills_exp, skills_exp, why_join, additional_info))
@@ -5689,7 +5761,7 @@ def student_club_register(club_id):
             app_code = f"APP-2026-{club_id}-{new_app_id:04d}"
             conn.execute("UPDATE volunteer_applications SET application_code = ? WHERE id = ?", (app_code, new_app_id))
             log_app_history(conn, new_app_id, 'Pending', f"Applied directly for {selected_role} in {club['name']}", 'Student', student_id)
-            _route_new_application_notifications(conn, student, club_id, club['name'], selected_role, app_code, authority_role)
+            _route_new_application_notifications(conn, student, club_id, club['name'], selected_role, app_code, authority_role, approver_id=approver_id, new_app_id=new_app_id)
 
             conn.commit()
             conn.close()
@@ -5872,13 +5944,14 @@ def view_application_resume(app_id):
     elif admin:
         role = admin['role']
         pos = (app_rec['applied_position'] or 'Volunteer').strip()
-        if role == 'Faculty Admin':
+        approver_match = (app_rec['assigned_approver_id'] is None or app_rec['assigned_approver_id'] == admin['id'])
+        if role in ('Faculty Admin', 'Admin'):
             authorized = True
-        elif role in ('Club President', 'President') and admin['assigned_club_id'] == app_rec['club_id']:
+        elif role in ('Club President', 'President') and admin['assigned_club_id'] == app_rec['club_id'] and pos == 'Secretary' and approver_match:
             authorized = True
-        elif role in ('Club Secretary', 'Secretary') and admin['assigned_club_id'] == app_rec['club_id']:
+        elif role in ('Club Secretary', 'Secretary') and admin['assigned_club_id'] == app_rec['club_id'] and pos == 'Coordinator' and approver_match:
             authorized = True
-        elif role in ('Club Coordinator', 'Coordinator') and admin['assigned_club_id'] == app_rec['club_id'] and pos in ('Volunteer', 'Club Volunteer', ''):
+        elif role in ('Club Coordinator', 'Coordinator') and admin['assigned_club_id'] == app_rec['club_id'] and pos in ('Volunteer', 'Club Volunteer', '') and (approver_match or (app_rec['assigned_approver_id'] is None and app_rec['coordinator_id'] in (None, admin['id']))):
             authorized = True
 
     if not authorized:

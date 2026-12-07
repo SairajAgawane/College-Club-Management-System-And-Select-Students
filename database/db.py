@@ -27,18 +27,28 @@ def ensure_db_initialized():
         init_db()
     else:
         check_conn = sqlite3.connect(DB_PATH)
+        check_conn.row_factory = sqlite3.Row
         try:
             has_clubs = check_conn.execute(
                 "SELECT 1 FROM sqlite_master WHERE type='table' AND name='clubs'"
             ).fetchone()
             has_prn = False
+            has_approver_col = False
             if has_clubs:
                 cols = {r[1] for r in check_conn.execute("PRAGMA table_info(students)").fetchall()}
                 has_prn = 'prn_number' in cols
+                va_cols = {r[1] for r in check_conn.execute("PRAGMA table_info(volunteer_applications)").fetchall()}
+                has_approver_col = 'assigned_approver_id' in va_cols and 'evaluated_by_id' in va_cols and 'decision_timestamp' in va_cols
         finally:
             check_conn.close()
         if not has_clubs or not has_prn:
             init_db()
+        elif not has_approver_col:
+            mig_conn = _raw_db_connection()
+            try:
+                migrate_columns(mig_conn)
+            finally:
+                mig_conn.close()
 
     _SCHEMA_VERIFIED = True
 
@@ -332,6 +342,169 @@ def migrate_columns(conn):
         cursor.execute("ALTER TABLE event_registrations ADD COLUMN feedback TEXT")
     if 'rating' not in er_cols:
         cursor.execute("ALTER TABLE event_registrations ADD COLUMN rating INTEGER")
+
+    # Check volunteer_applications columns for strict club-wise routing & approver tracking
+    va_cols = [c[1] for c in cursor.execute("PRAGMA table_info(volunteer_applications)").fetchall()]
+    if 'assigned_approver_id' not in va_cols:
+        cursor.execute("ALTER TABLE volunteer_applications ADD COLUMN assigned_approver_id INTEGER")
+    if 'evaluated_by_id' not in va_cols:
+        cursor.execute("ALTER TABLE volunteer_applications ADD COLUMN evaluated_by_id INTEGER")
+    if 'decision_timestamp' not in va_cols:
+        cursor.execute("ALTER TABLE volunteer_applications ADD COLUMN decision_timestamp TIMESTAMP")
+
+    conn.commit()
+    backfill_application_routing(conn)
+
+
+AUTHORITY_ROLE_MAP = {
+    'Volunteer': 'Coordinator',
+    'Club Volunteer': 'Coordinator',
+    'Coordinator': 'Secretary',
+    'Secretary': 'President',
+    'President': 'Faculty Admin',
+}
+
+
+def resolve_application_approver(conn, club_id, applied_position, position_id=None):
+    """Dynamically resolve (assigned_approver_id, approving_authority_role) using DB relationships."""
+    pos_type = (applied_position or 'Volunteer').strip()
+    authority_role = AUTHORITY_ROLE_MAP.get(pos_type, 'Coordinator')
+    approver_id = None
+
+    if authority_role == 'Coordinator':
+        if position_id:
+            row = conn.execute("""
+                SELECT a.id
+                FROM volunteer_positions vp
+                JOIN admins a ON vp.coordinator_id = a.id
+                WHERE vp.id = ? AND vp.club_id = ? AND a.assigned_club_id = ?
+                  AND a.role IN ('Club Coordinator', 'Coordinator') AND a.status = 'Active'
+                LIMIT 1
+            """, (position_id, club_id, club_id)).fetchone()
+            if row:
+                approver_id = row[0]
+        if not approver_id:
+            row = conn.execute("""
+                SELECT id FROM admins
+                WHERE assigned_club_id = ? AND role IN ('Club Coordinator', 'Coordinator') AND status = 'Active'
+                ORDER BY CASE WHEN role = 'Club Coordinator' THEN 0 ELSE 1 END, id DESC
+                LIMIT 1
+            """, (club_id,)).fetchone()
+            if row:
+                approver_id = row[0]
+    elif authority_role == 'Secretary':
+        row = conn.execute("""
+            SELECT id FROM admins
+            WHERE status = 'Active' AND role IN ('Club Secretary', 'Secretary')
+              AND (assigned_club_id = ? OR (assigned_club_id IS NULL AND id IN (
+                  SELECT secretary_id FROM secretary_club_assignments WHERE club_id = ?
+              )))
+            ORDER BY CASE WHEN assigned_club_id = ? THEN 0 ELSE 1 END, id ASC
+            LIMIT 1
+        """, (club_id, club_id, club_id)).fetchone()
+        if row:
+            approver_id = row[0]
+    elif authority_role == 'President':
+        row = conn.execute("""
+            SELECT id FROM admins
+            WHERE assigned_club_id = ? AND role IN ('Club President', 'President') AND status = 'Active'
+            ORDER BY id ASC
+            LIMIT 1
+        """, (club_id,)).fetchone()
+        if row:
+            approver_id = row[0]
+    elif authority_role == 'Faculty Admin':
+        row = conn.execute("""
+            SELECT id FROM admins
+            WHERE role IN ('Faculty Admin', 'Admin') AND status = 'Active'
+            ORDER BY CASE WHEN role = 'Faculty Admin' THEN 0 ELSE 1 END, id ASC
+            LIMIT 1
+        """).fetchone()
+        if row:
+            approver_id = row[0]
+
+    return approver_id, authority_role
+
+
+def backfill_application_routing(conn):
+    """Safely backfill missing approver/authority IDs and enforce strict club-wise secretary assignments."""
+    cursor = conn.cursor()
+
+    # Keep secretary_club_assignments aligned with admins.assigned_club_id when assigned_club_id is set
+    has_sca = cursor.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='secretary_club_assignments'"
+    ).fetchone()
+    if has_sca:
+        cursor.execute("""
+            DELETE FROM secretary_club_assignments
+            WHERE secretary_id IN (SELECT id FROM admins WHERE assigned_club_id IS NOT NULL)
+              AND NOT EXISTS (
+                  SELECT 1 FROM admins a
+                  WHERE a.id = secretary_club_assignments.secretary_id
+                    AND a.assigned_club_id = secretary_club_assignments.club_id
+              )
+        """)
+
+    has_va = cursor.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='volunteer_applications'"
+    ).fetchone()
+    if not has_va:
+        conn.commit()
+        return
+
+    rows = cursor.execute("""
+        SELECT id, club_id, position_id, coordinator_id, assigned_approver_id,
+               applied_position, approving_authority_role, evaluated_by, evaluated_by_id, evaluated_at
+        FROM volunteer_applications
+    """).fetchall()
+
+    for r in rows:
+        pos_type = (r[5] or 'Volunteer').strip()
+        expected_auth = AUTHORITY_ROLE_MAP.get(pos_type, 'Coordinator')
+        auth_role = (r[6] or '').strip() or expected_auth
+        approver_id = r[4]
+        coord_id = r[3]
+        eval_by = r[7]
+        eval_by_id = r[8]
+
+        # Match evaluated_by full_name -> evaluated_by_id if missing
+        if eval_by and not eval_by_id:
+            adm = cursor.execute(
+                "SELECT id FROM admins WHERE full_name = ? LIMIT 1", (str(eval_by),)
+            ).fetchone()
+            if adm:
+                eval_by_id = adm[0]
+
+        if not approver_id:
+            if pos_type in ('Volunteer', 'Club Volunteer') and eval_by_id:
+                adm_chk = cursor.execute(
+                    "SELECT id FROM admins WHERE id = ? AND assigned_club_id = ? AND role IN ('Club Coordinator', 'Coordinator') AND status = 'Active'",
+                    (eval_by_id, r[1])
+                ).fetchone()
+                if adm_chk:
+                    approver_id = adm_chk[0]
+            if not approver_id and pos_type in ('Volunteer', 'Club Volunteer') and coord_id:
+                adm_chk = cursor.execute(
+                    "SELECT id FROM admins WHERE id = ? AND assigned_club_id = ? AND role IN ('Club Coordinator', 'Coordinator') AND status = 'Active'",
+                    (coord_id, r[1])
+                ).fetchone()
+                if adm_chk:
+                    approver_id = adm_chk[0]
+            if not approver_id:
+                approver_id, _ = resolve_application_approver(conn, r[1], pos_type, r[2])
+
+        if pos_type in ('Volunteer', 'Club Volunteer') and not coord_id and approver_id:
+            coord_id = approver_id
+
+        cursor.execute("""
+            UPDATE volunteer_applications
+            SET approving_authority_role = ?,
+                coordinator_id = ?,
+                assigned_approver_id = ?,
+                evaluated_by_id = COALESCE(evaluated_by_id, ?),
+                decision_timestamp = COALESCE(decision_timestamp, evaluated_at)
+            WHERE id = ?
+        """, (auth_role, coord_id, approver_id, eval_by_id, r[0]))
 
     conn.commit()
 

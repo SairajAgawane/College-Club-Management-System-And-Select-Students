@@ -18,7 +18,7 @@
             <header class="vit-topbar" style="padding: 1.2rem 2rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
                 <div>
                     <h2 style="font-size: 1.35rem; font-weight: 800; margin: 0; color: #111827;">Application Details: {{ app_rec['student_name'] }}</h2>
-                    <span style="font-size: 0.84rem; color: #64748B;">{{ app_rec['club_name'] }} &bull; Position: {{ app_rec['position_title'] }} &bull; Code: {{ app_rec['application_code'] or app_rec['id'] }}</span>
+                    <span style="font-size: 0.84rem; color: #64748B;">{{ app_rec['club_name'] }} &bull; Position: {{ app_rec['position_title'] }} &bull; Code: {{ app_rec['application_code'] or app_rec['id'] }} &bull; Authority: {{ app_rec['approving_authority_role'] or 'Coordinator' }} &bull; Applied: {{ (app_rec['applied_at']|string)[:16] }}</span>
                 </div>
                 <a href="{{ url_for('coordinator_applications') }}" class="ds-btn ds-btn-outline">&larr; Back to Applications</a>
             </header>

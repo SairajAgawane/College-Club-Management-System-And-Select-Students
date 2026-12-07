@@ -55,6 +55,7 @@
                                 {% for app in fourth_year_apps %}
                                 <tr>
                                     <td>
+                                        <span style="font-size:0.72rem;font-weight:800;color:#2563EB;">{{ app.application_code or ('APP-' ~ app.id) }}</span><br>
                                         <strong>{{ app.student_name }}</strong><br>
                                         <small style="color:#64748B;">{{ app.roll_no }} &bull; {{ app.student_dept }} ({{ app.student_year }})<br>{{ app.student_email }}</small>
                                     </td>
