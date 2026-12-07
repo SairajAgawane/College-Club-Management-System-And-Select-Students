@@ -26,6 +26,7 @@
             </header>
 
             <div style="padding: 2rem; max-width: 960px;">
+                {% include 'components/club_filter_bar.html' %}
                 {% if notifs %}
                 <div style="display: flex; flex-direction: column; gap: 0.8rem;">
                     {% for n in notifs %}

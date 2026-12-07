@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Event Management - {{ club['name'] }} - VIT Club Hub</title>
+    <title>Event Management - {{ club_scope_label or club['name'] }} - VIT Club Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -22,13 +22,14 @@
         <main class="vit-main-content">
             <header class="vit-topbar" style="padding: 1.2rem 2rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
                 <div>
-                    <h2 style="font-size: 1.35rem; font-weight: 800; margin: 0; color: #111827;">Event Management — {{ club['name'] }}</h2>
+                    <h2 style="font-size: 1.35rem; font-weight: 800; margin: 0; color: #111827;">Event Management — {{ club_scope_label or club['name'] }}</h2>
                     <span style="font-size: 0.84rem; color: #64748B;">Create club events, edit/delete schedules, track approvals, and submit live progress updates.</span>
                 </div>
                 <span class="ds-badge ds-badge-secondary">{{ events|length }} Events</span>
             </header>
 
             <div style="padding: 2rem;">
+                {% include 'components/club_filter_bar.html' %}
                 {% with messages = get_flashed_messages(with_categories=true) %}
                     {% if messages %}{% for category, message in messages %}
                         <div class="ds-card" style="margin-bottom: 1.25rem; padding: 0.95rem 1.25rem; font-weight: 700; background: #DCFCE7; border-color: #BBF7D0; color: #16A34A;">{{ message }}</div>
@@ -41,6 +42,16 @@
                     <form method="POST" action="{{ url_for('coordinator_events') }}">
                         <input type="hidden" name="action_type" value="create">
                         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 0.9rem;">
+                            {% if assigned_clubs is defined and assigned_clubs|length > 1 %}
+                            <div class="fg">
+                                <label>Target Club *</label>
+                                <select name="club_id" required>
+                                    {% for ac in assigned_clubs %}<option value="{{ ac['id'] }}" {{ 'selected' if club and club['id'] == ac['id'] else '' }}>{{ ac['name'] }}</option>{% endfor %}
+                                </select>
+                            </div>
+                            {% else %}
+                            <input type="hidden" name="club_id" value="{{ club['id'] }}">
+                            {% endif %}
                             <div class="fg"><label>Event Title *</label><input type="text" name="title" required placeholder="e.g. AI Hackathon 2026"></div>
                             <div class="fg">
                                 <label>Category *</label>
@@ -66,8 +77,11 @@
                 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 1.25rem;">
                     {% for e in events %}
                     <div class="ds-card ds-card-hover" style="border-left: 5px solid {{ '#16A34A' if (e['faculty_status'] or '') == 'Approved' else ('#DC2626' if (e['faculty_status'] or '') == 'Rejected' else '#2563EB') }};">
-                        <div style="display: flex; justify-content: space-between; align-items: start; gap: 0.6rem; margin-bottom: 0.55rem;">
-                            <span class="ds-badge ds-badge-accent">{{ e['category'] or 'Club Event' }}</span>
+                        <div style="display: flex; justify-content: space-between; align-items: start; gap: 0.6rem; margin-bottom: 0.55rem; flex-wrap: wrap;">
+                            <div style="display:flex;gap:0.35rem;flex-wrap:wrap;">
+                                <span class="ds-badge ds-badge-secondary">{{ e['club_name'] }}</span>
+                                <span class="ds-badge ds-badge-accent">{{ e['category'] or 'Club Event' }}</span>
+                            </div>
                             <span class="ds-badge {{ 'ds-badge-success' if (e['faculty_status'] or '')=='Approved' else ('ds-badge-danger' if (e['faculty_status'] or '')=='Rejected' else 'ds-badge-warning') }}">{{ e['faculty_status'] or e['status'] or 'Pending Approval' }}</span>
                         </div>
                         <h3 style="margin: 0 0 0.35rem 0; font-size: 1.1rem; font-weight: 800; color: #111827;">{{ e['title'] }}</h3>

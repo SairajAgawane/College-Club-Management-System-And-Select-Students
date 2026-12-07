@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Coordinator Dashboard - {{ club['name'] }}</title>
+    <title>Coordinator Dashboard - {{ club_scope_label or club['name'] }}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -18,16 +18,18 @@
             <header class="vit-topbar" style="padding: 1.2rem 2rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
                 <div>
                     <h2 style="font-size: 1.35rem; font-weight: 800; margin: 0; color: #111827;">Coordinator Dashboard</h2>
-                    <span style="font-size: 0.84rem; color: #64748B;">Welcome, <strong style="color:#111827;">{{ admin['full_name'] }}</strong> &bull; Club: <strong style="color:#2563EB;">{{ club['name'] }}</strong></span>
+                    <span style="font-size: 0.84rem; color: #64748B;">Welcome, <strong style="color:#111827;">{{ admin['full_name'] }}</strong> &bull; Clubs: <strong style="color:#2563EB;">{{ club_scope_label or club['name'] }}</strong></span>
                 </div>
                 <div style="display: flex; gap: 0.65rem; flex-wrap: wrap;">
                     <a href="{{ url_for('coordinator_requirements') }}" class="ds-btn ds-btn-primary"><i class="fa-solid fa-plus"></i> Volunteer Requirements</a>
                     <a href="{{ url_for('coordinator_applications') }}" class="ds-btn ds-btn-outline"><i class="fa-solid fa-inbox"></i> Applications ({{ pending_apps_cnt or 0 }} Pending)</a>
+                    <a href="{{ url_for('coordinator_selected_students') }}" class="ds-btn ds-btn-outline"><i class="fa-solid fa-users"></i> Selected Students ({{ total_volunteers or 0 }})</a>
                     <a href="{{ url_for('coordinator_events') }}" class="ds-btn ds-btn-outline"><i class="fa-solid fa-calendar-check"></i> Events ({{ events_count or 0 }})</a>
                 </div>
             </header>
 
             <div style="padding: 2rem;">
+                {% include 'components/club_filter_bar.html' %}
                 {% with messages = get_flashed_messages(with_categories=true) %}
                     {% if messages %}{% for category, message in messages %}
                         <div class="ds-card" style="margin-bottom: 1.25rem; padding: 0.95rem 1.25rem; font-weight: 700; background: #EFF6FF; border-color: #BFDBFE; color: #2563EB;">{{ message }}</div>
@@ -43,7 +45,7 @@
                             {% else %}{{ admin['full_name'][:2].upper() }}{% endif %}
                         </div>
                         <div>
-                            <span class="ds-badge ds-badge-accent" style="margin-bottom: 0.3rem;">{{ admin['role'] }} &bull; {{ club['name'] }}</span>
+                            <span class="ds-badge ds-badge-accent" style="margin-bottom: 0.3rem;">{{ admin['role'] }} &bull; {{ club_scope_label or club['name'] }}</span>
                             <h1 style="margin: 0; font-size: 1.5rem; font-weight: 800; color: #FFFFFF;">{{ admin['full_name'] }}</h1>
                             <div style="font-size: 0.82rem; color: #E2E8F0; margin-top: 0.2rem;">{{ admin['email'] }}{% if admin['phone'] %} &bull; {{ admin['phone'] }}{% endif %}</div>
                         </div>
@@ -56,7 +58,7 @@
                 </div>
 
                 <!-- Summary Metric Cards -->
-                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 1rem; margin-bottom: 1.75rem;">
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 1rem; margin-bottom: 1.75rem;">
                     <div class="ds-stat-card">
                         <div><div style="font-size:0.72rem;font-weight:800;color:#64748B;">APPLICATIONS RECEIVED</div><div style="font-size:1.65rem;font-weight:800;color:#2563EB;">{{ received_apps }}</div></div>
                         <div class="ds-stat-icon" style="background:#EFF6FF;color:#2563EB;"><i class="fa-solid fa-file-signature"></i></div>
@@ -66,8 +68,12 @@
                         <div class="ds-stat-icon" style="background:#FEF3C7;color:#F59E0B;"><i class="fa-solid fa-hourglass-half"></i></div>
                     </div>
                     <div class="ds-stat-card">
-                        <div><div style="font-size:0.72rem;font-weight:800;color:#64748B;">ACCEPTED VOLUNTEERS</div><div style="font-size:1.65rem;font-weight:800;color:#16A34A;">{{ total_volunteers }}</div></div>
+                        <div><div style="font-size:0.72rem;font-weight:800;color:#64748B;">ACCEPTED / SHORTLISTED</div><div style="font-size:1.65rem;font-weight:800;color:#16A34A;">{{ accepted_apps_cnt or total_volunteers }}</div></div>
                         <div class="ds-stat-icon" style="background:#DCFCE7;color:#16A34A;"><i class="fa-solid fa-user-check"></i></div>
+                    </div>
+                    <div class="ds-stat-card">
+                        <div><div style="font-size:0.72rem;font-weight:800;color:#64748B;">REJECTED APPS</div><div style="font-size:1.65rem;font-weight:800;color:#DC2626;">{{ rejected_apps_cnt or 0 }}</div></div>
+                        <div class="ds-stat-icon" style="background:#FEE2E2;color:#DC2626;"><i class="fa-solid fa-user-xmark"></i></div>
                     </div>
                     <div class="ds-stat-card">
                         <div><div style="font-size:0.72rem;font-weight:800;color:#64748B;">CLUB EVENTS</div><div style="font-size:1.65rem;font-weight:800;color:#4F46E5;">{{ events_count or 0 }}</div></div>
@@ -87,8 +93,11 @@
                         {% set tot_vac = r['members_required'] or r['vacancies'] or 5 %}
                         {% set rem_vac = tot_vac - (r['accepted_count'] or 0) %}
                         <div class="ds-card ds-card-hover" style="background: #F8FAFC; padding: 1.05rem;">
-                            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.4rem;">
-                                <span class="ds-badge ds-badge-primary">{{ r['position_type'] or 'Volunteer' }}</span>
+                            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.4rem;flex-wrap:wrap;gap:0.35rem;">
+                                <div style="display:flex;gap:0.35rem;align-items:center;">
+                                    <span class="ds-badge ds-badge-primary">{{ r['position_type'] or 'Volunteer' }}</span>
+                                    <span class="ds-badge ds-badge-secondary">{{ r['club_name'] }}</span>
+                                </div>
                                 <span class="ds-badge {{ 'ds-badge-success' if r['approval_status'] == 'Approved' else 'ds-badge-warning' }}">{{ r['approval_status'] or 'Approved' }}</span>
                             </div>
                             <strong style="color:#111827; font-size: 0.98rem;">{{ r['title'] }}</strong>
@@ -107,6 +116,59 @@
                     {% else %}
                     <p style="color:#64748B;margin:0;">No requirements created yet. Click "+ Volunteer Requirements" to create your first recruitment post.</p>
                     {% endif %}
+                </div>
+
+                <!-- Applications, Selected Students & Interviews across Assigned Clubs -->
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.5rem; margin-bottom: 1.75rem;">
+                    <div class="ds-card">
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
+                            <h3 style="margin:0;font-size:1.05rem;font-weight:800;color:#111827;"><i class="fa-solid fa-inbox" style="color:#2563EB;"></i> Volunteer Applications ({{ recent_applications|length }})</h3>
+                            <a href="{{ url_for('coordinator_applications', club_id=club_filter or 'all') }}" style="color:#2563EB;font-size:0.82rem;font-weight:700;text-decoration:none;">Manage All &rarr;</a>
+                        </div>
+                        {% for app in recent_applications %}
+                        <div style="border:1px solid #E2E8F0;background:#F8FAFC;padding:0.78rem 0.95rem;border-radius:12px;margin-bottom:0.6rem;display:flex;justify-content:space-between;align-items:center;gap:0.65rem;flex-wrap:wrap;">
+                            <div>
+                                <div style="display:flex;gap:0.35rem;align-items:center;flex-wrap:wrap;">
+                                    <strong style="color:#111827;">{{ app['student_name'] }}</strong>
+                                    <span class="ds-badge ds-badge-secondary">{{ app['club_name'] }}</span>
+                                </div>
+                                <div style="font-size:0.76rem;color:#64748B;">{{ app['application_code'] or ('APP-' ~ app['id']) }} &bull; {{ app['position_title'] }}</div>
+                            </div>
+                            <div style="display:flex;gap:0.4rem;align-items:center;">
+                                <span class="ds-badge {{ 'ds-badge-success' if app['status'] in ['Accepted','Shortlisted','Selected'] else ('ds-badge-danger' if app['status'] in ['Rejected','Not Selected'] else ('ds-badge-primary' if app['status']=='Interview Scheduled' else 'ds-badge-warning')) }}">{{ app['status'] }}</span>
+                                <a href="{{ url_for('coordinator_application_detail', app_id=app['id']) }}" class="ds-btn ds-btn-outline" style="padding:0.3rem 0.6rem;font-size:0.74rem;">Review</a>
+                            </div>
+                        </div>
+                        {% else %}<p style="color:#64748B;margin:0;">No volunteer applications in this view yet.</p>{% endfor %}
+                    </div>
+
+                    <div class="ds-card">
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
+                            <h3 style="margin:0;font-size:1.05rem;font-weight:800;color:#111827;"><i class="fa-solid fa-user-check" style="color:#16A34A;"></i> Club Students &amp; Interviews</h3>
+                            <a href="{{ url_for('coordinator_selected_students', club_id=club_filter or 'all') }}" style="color:#2563EB;font-size:0.82rem;font-weight:700;text-decoration:none;">Roster &amp; Duties &rarr;</a>
+                        </div>
+                        {% for st in accepted_students %}
+                        <div style="border:1px solid #E2E8F0;background:#F8FAFC;padding:0.75rem 0.95rem;border-radius:12px;margin-bottom:0.55rem;display:flex;justify-content:space-between;align-items:center;gap:0.5rem;">
+                            <div>
+                                <strong style="color:#111827;">{{ st['student_name'] }}</strong> <span style="font-size:0.74rem;color:#64748B;">({{ st['student_code'] }})</span>
+                                <div style="font-size:0.76rem;color:#64748B;">{{ st['club_name'] }} &bull; {{ st['position_title'] }}</div>
+                            </div>
+                            <span class="ds-badge ds-badge-success">{{ st['status'] }}</span>
+                        </div>
+                        {% else %}<p style="color:#64748B;margin:0 0 0.75rem 0;">No accepted/shortlisted students yet.</p>{% endfor %}
+
+                        {% if upcoming_interviews %}
+                        <div style="margin-top:0.85rem;padding-top:0.8rem;border-top:1px dashed #CBD5E1;">
+                            <div style="font-size:0.76rem;font-weight:800;color:#4F46E5;text-transform:uppercase;margin-bottom:0.5rem;">Scheduled Interviews ({{ upcoming_interviews|length }})</div>
+                            {% for iv in upcoming_interviews %}
+                            <div style="background:#EEF2FF;border:1px solid #C7D2FE;padding:0.6rem 0.85rem;border-radius:10px;margin-bottom:0.45rem;font-size:0.78rem;">
+                                <strong>{{ iv['student_name'] }}</strong> <span class="ds-badge ds-badge-secondary">{{ iv['club_name'] }}</span>
+                                <div style="color:#312E81;">{{ iv['interview_date'] }} {{ iv['start_time'] }} &bull; {{ iv['interview_mode'] }}</div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+                    </div>
                 </div>
 
                 <!-- Notifications Panel & Upcoming Club Events -->
@@ -130,12 +192,12 @@
                     <div class="ds-card">
                         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
                             <h3 style="margin:0;font-size:1.05rem;font-weight:800;color:#111827;"><i class="fa-solid fa-calendar-check" style="color:#4F46E5;"></i> Upcoming Club Events</h3>
-                            <a href="{{ url_for('coordinator_events') }}" style="color:#2563EB;font-size:0.82rem;font-weight:700;text-decoration:none;">Manage Events &rarr;</a>
+                            <a href="{{ url_for('coordinator_events', club_id=club_filter or 'all') }}" style="color:#2563EB;font-size:0.82rem;font-weight:700;text-decoration:none;">Manage Events &rarr;</a>
                         </div>
                         {% for ev in upcoming_events %}
                         <div style="border:1px solid #E2E8F0;background:#F8FAFC;padding:0.8rem 0.95rem;border-radius:12px;margin-bottom:0.6rem;display:flex;justify-content:space-between;align-items:center;gap:0.5rem;">
                             <div>
-                                <strong style="color:#111827;">{{ ev['title'] }}</strong>
+                                <strong style="color:#111827;">{{ ev['title'] }}</strong> <span class="ds-badge ds-badge-secondary">{{ ev['club_name'] }}</span>
                                 <div style="font-size:0.78rem;color:#64748B;">{{ ev['date'] }} &bull; {{ ev['venue'] }}</div>
                             </div>
                             <span class="ds-badge ds-badge-primary">{{ ev['faculty_status'] or ev['status'] }}</span>

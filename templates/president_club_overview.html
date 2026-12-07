@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Club Management - {{ club['name'] }}</title>
+    <title>Club Management - {{ club_scope_label or club['name'] }}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -17,21 +17,22 @@
         <main class="vit-main-content">
             <header class="vit-topbar" style="padding: 1.2rem 2rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
                 <div>
-                    <h2 style="font-size: 1.35rem; font-weight: 800; margin: 0; color: #111827;">Club Management — {{ club['name'] }}</h2>
+                    <h2 style="font-size: 1.35rem; font-weight: 800; margin: 0; color: #111827;">Club Management — {{ club_scope_label or club['name'] }}</h2>
                     <span style="font-size: 0.84rem; color: #64748B;">Manage club leadership (Secretaries &amp; Coordinators), volunteer members, pending apps &amp; messaging.</span>
                 </div>
                 <div style="display:flex;gap:0.6rem;flex-wrap:wrap;">
-                    <a href="{{ url_for('president_positions') }}" class="ds-btn ds-btn-primary"><i class="fa-solid fa-bullhorn"></i> Club Recruitment</a>
+                    <a href="{{ url_for('president_positions', club_id=club_filter or 'all') }}" class="ds-btn ds-btn-primary"><i class="fa-solid fa-bullhorn"></i> Club Recruitment</a>
                     <a href="{{ url_for('internal_messages') }}" class="ds-btn ds-btn-outline"><i class="fa-solid fa-envelope"></i> Message Team</a>
                 </div>
             </header>
 
             <div style="padding: 2rem;">
+                {% include 'components/club_filter_bar.html' %}
                 <!-- Club Overview Header Card -->
                 <div class="ds-hero" style="margin-bottom: 1.75rem;">
                     <div>
                         <span class="ds-badge ds-badge-accent">{{ club['category'] or 'VIT Club' }}</span>
-                        <h1 style="margin: 0.35rem 0 0.25rem 0; font-size: 1.5rem; font-weight: 800; color: #FFF;">{{ club['name'] }}</h1>
+                        <h1 style="margin: 0.35rem 0 0.25rem 0; font-size: 1.5rem; font-weight: 800; color: #FFF;">{{ club_scope_label or club['name'] }}</h1>
                         <p style="margin: 0; font-size: 0.85rem; color: #E2E8F0; max-width: 680px;">{{ club['description'] or 'Official VIT student club managed under institutional governance.' }}</p>
                     </div>
                     <div style="background: rgba(17,24,39,0.45); border: 1px solid rgba(255,255,255,0.2); border-radius: 12px; padding: 0.8rem 1.1rem; font-size: 0.8rem;">
@@ -47,7 +48,7 @@
                         {% if secretaries %}
                             {% for sec in secretaries %}
                             <div style="border:1px solid #E2E8F0;border-radius:10px;padding:0.8rem;margin-bottom:0.55rem;background:#F8FAFC;">
-                                <strong style="color:#111827;">{{ sec['full_name'] }}</strong>
+                                <strong style="color:#111827;">{{ sec['full_name'] }}</strong> <span class="ds-badge ds-badge-secondary">{{ sec['club_name'] }}</span>
                                 <div style="font-size:0.78rem;color:#64748B;">{{ sec['email'] }}</div>
                             </div>
                             {% endfor %}
@@ -62,7 +63,7 @@
                         <h3 style="margin: 0 0 0.85rem 0; font-size: 1.02rem; font-weight: 800; color: #111827;"><i class="fa-solid fa-users-gear" style="color: #2563EB;"></i> Coordinators ({{ coordinators|length }})</h3>
                         {% for co in coordinators %}
                         <div style="border:1px solid #E2E8F0;border-radius:10px;padding:0.8rem;margin-bottom:0.55rem;background:#F8FAFC;">
-                            <strong style="color:#111827;">{{ co['full_name'] }}</strong>
+                            <strong style="color:#111827;">{{ co['full_name'] }}</strong> <span class="ds-badge ds-badge-secondary">{{ co['club_name'] }}</span>
                             <div style="font-size:0.78rem;color:#64748B;">{{ co['email'] }}{% if co['phone'] %} &bull; {{ co['phone'] }}{% endif %}</div>
                         </div>
                         {% else %}<p style="color:#64748B;margin:0;">No Coordinators appointed yet.</p>{% endfor %}
@@ -72,9 +73,9 @@
                         <h3 style="margin: 0 0 0.85rem 0; font-size: 1.02rem; font-weight: 800; color: #111827;"><i class="fa-solid fa-people-group" style="color: #4F46E5;"></i> Active Volunteers ({{ volunteers|length }})</h3>
                         <div style="max-height: 240px; overflow-y: auto;">
                             {% for v in volunteers %}
-                            <div style="border:1px solid #E2E8F0;border-radius:10px;padding:0.7rem 0.85rem;margin-bottom:0.5rem;background:#F8FAFC;display:flex;justify-content:space-between;align-items:center;">
+                            <div style="border:1px solid #E2E8F0;border-radius:10px;padding:0.7rem 0.85rem;margin-bottom:0.5rem;background:#F8FAFC;display:flex;justify-content:space-between;align-items:center;gap:0.5rem;">
                                 <div>
-                                    <strong style="font-size:0.86rem;color:#111827;">{{ v['student_name'] }}</strong>
+                                    <strong style="font-size:0.86rem;color:#111827;">{{ v['student_name'] }}</strong> <span class="ds-badge ds-badge-secondary">{{ v['club_name'] }}</span>
                                     <div style="font-size:0.74rem;color:#64748B;">{{ v['roll_no'] }} &bull; {{ v['department'] }}</div>
                                 </div>
                                 <a href="{{ url_for('internal_messages', to_student=v['sid']) }}" class="ds-btn ds-btn-outline" style="padding:0.32rem 0.65rem;font-size:0.74rem;">Message</a>
@@ -90,11 +91,12 @@
                         <div style="padding: 1.15rem 1.35rem; border-bottom: 1px solid #E2E8F0; font-weight: 800; color: #111827;">Pending Applications Monitor ({{ pending_apps|length }})</div>
                         <div style="overflow-x: auto;">
                             <table class="ds-table">
-                                <thead><tr><th>Student</th><th>Position</th><th>Authority</th></tr></thead>
+                                <thead><tr><th>Student</th><th>Club</th><th>Position</th><th>Authority</th></tr></thead>
                                 <tbody>
                                     {% for pa in pending_apps %}
                                     <tr>
                                         <td><strong>{{ pa['student_name'] }}</strong><br><small style="color:#64748B;">{{ pa['roll_no'] }}</small></td>
+                                        <td><span class="ds-badge ds-badge-secondary">{{ pa['club_name'] }}</span></td>
                                         <td><span class="ds-badge ds-badge-primary">{{ pa['applied_position'] }}</span></td>
                                         <td style="font-size:0.8rem;color:#64748B;">{{ pa['approving_authority_role'] }}</td>
                                     </tr>

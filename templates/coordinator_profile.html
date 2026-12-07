@@ -35,7 +35,7 @@
 
                 <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 18px; padding: 1.65rem;">
                     <form method="POST" action="{{ url_for('coordinator_profile') }}">
-                        <div class="fg"><label>Assigned Club</label><input type="text" value="{{ club['name'] }}" readonly></div>
+                        <div class="fg"><label>Assigned Club(s)</label><input type="text" value="{{ club_scope_label or club['name'] }}" readonly></div>
                         <div class="fg"><label>Username</label><input type="text" value="{{ admin['username'] }}" readonly></div>
                         <div class="fg"><label>Full Name *</label><input type="text" name="full_name" value="{{ admin['full_name'] }}" required></div>
                         <div class="fg"><label>Email *</label><input type="email" name="email" value="{{ admin['email'] or '' }}" required></div>

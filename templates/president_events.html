@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Events &amp; Approved Budgets - {{ club['name'] }}</title>
+    <title>Events &amp; Approved Budgets - {{ club_scope_label or club['name'] }}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -12,7 +12,7 @@
     <style>
         .fg { display: flex; flex-direction: column; gap: 0.35rem; margin-bottom: 0.85rem; }
         .fg label { font-size: 0.78rem; font-weight: 700; color: #111827; }
-        .fg input, .fg textarea { padding: 0.62rem 0.85rem; border: 1px solid #CBD5E1; border-radius: 10px; font-family: inherit; background: #FFF; }
+        .fg input, .fg select, .fg textarea { padding: 0.62rem 0.85rem; border: 1px solid #CBD5E1; border-radius: 10px; font-family: inherit; background: #FFF; }
     </style>
 </head>
 <body>
@@ -22,13 +22,14 @@
         <main class="vit-main-content">
             <header class="vit-topbar" style="padding: 1.2rem 2rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
                 <div>
-                    <h2 style="font-size: 1.35rem; font-weight: 800; margin: 0; color: #111827;">Club Events &amp; Faculty Budgets — {{ club['name'] }}</h2>
+                    <h2 style="font-size: 1.35rem; font-weight: 800; margin: 0; color: #111827;">Club Events &amp; Faculty Budgets — {{ club_scope_label or club['name'] }}</h2>
                     <span style="font-size: 0.84rem; color: #64748B;">Propose events with itemized budgets and monitor Faculty Admin approved budgets.</span>
                 </div>
                 <span class="ds-badge ds-badge-secondary">{{ events_list|length }} Events</span>
             </header>
 
             <div style="padding: 2rem;">
+                {% include 'components/club_filter_bar.html' %}
                 {% with messages = get_flashed_messages(with_categories=true) %}
                     {% if messages %}{% for category, message in messages %}
                         <div class="ds-card" style="margin-bottom: 1.25rem; padding: 0.95rem 1.25rem; font-weight: 700; background: #DCFCE7; border-color: #BBF7D0; color: #16A34A;">{{ message }}</div>
@@ -39,6 +40,16 @@
                     <h3 style="margin:0 0 1rem 0;font-size:1.08rem;font-weight:800;color:#111827;"><i class="fa-solid fa-calendar-plus" style="color:#4F46E5;"></i> Propose New Club Event</h3>
                     <form method="POST" action="{{ url_for('president_events') }}">
                         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1rem;">
+                            {% if assigned_clubs is defined and assigned_clubs|length > 1 %}
+                            <div class="fg">
+                                <label>Target Club *</label>
+                                <select name="club_id" required>
+                                    {% for ac in assigned_clubs %}<option value="{{ ac['id'] }}" {{ 'selected' if club and club['id'] == ac['id'] else '' }}>{{ ac['name'] }}</option>{% endfor %}
+                                </select>
+                            </div>
+                            {% else %}
+                            <input type="hidden" name="club_id" value="{{ club['id'] }}">
+                            {% endif %}
                             <div class="fg"><label>Event Name *</label><input type="text" name="title" required></div>
                             <div class="fg"><label>Event Date *</label><input type="date" name="date" required></div>
                             <div class="fg"><label>Venue *</label><input type="text" name="venue" required></div>
@@ -56,8 +67,11 @@
                 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 1.25rem;">
                     {% for ev in events_list %}
                     <div class="ds-card ds-card-hover" style="border-left: 5px solid {{ '#16A34A' if ev['faculty_status']=='Approved' else ('#DC2626' if ev['faculty_status']=='Rejected' else '#2563EB') }};">
-                        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;margin-bottom:0.4rem;">
-                            <strong style="font-size:1.05rem;color:#111827;">{{ ev['title'] }}</strong>
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;margin-bottom:0.4rem;flex-wrap:wrap;">
+                            <div>
+                                <span class="ds-badge ds-badge-secondary" style="margin-right:0.3rem;">{{ ev['club_name'] }}</span>
+                                <strong style="font-size:1.05rem;color:#111827;">{{ ev['title'] }}</strong>
+                            </div>
                             <span class="ds-badge {{ 'ds-badge-success' if ev['faculty_status']=='Approved' else ('ds-badge-danger' if ev['faculty_status']=='Rejected' else 'ds-badge-warning') }}">{{ ev['faculty_status'] or ev['status'] }}</span>
                         </div>
                         <div style="font-size:0.8rem;color:#64748B;margin-bottom:0.45rem;">{{ ev['date'] }} &bull; {{ ev['venue'] }}</div>

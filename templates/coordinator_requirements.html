@@ -26,6 +26,7 @@
             </header>
 
             <div class="vit-dashboard-body" style="padding: 2rem;">
+                {% include 'components/club_filter_bar.html' %}
                 {% with messages = get_flashed_messages(with_categories=true) %}
                     {% if messages %}{% for category, message in messages %}
                         <div style="margin-bottom: 1.25rem; border-radius: 12px; padding: 0.9rem 1.2rem; font-weight: 600; background: #EFF6FF; color: #1E40AF; border: 1px solid #BFDBFE;">{{ message }}</div>
@@ -38,7 +39,19 @@
                         <h3 style="margin: 0 0 1rem 0; font-size: 1.05rem; font-weight: 800; color: #1D4ED8;"><i class="fa-solid fa-bullhorn"></i> Publish Volunteer Requirement</h3>
                         <form method="POST" action="{{ url_for('coordinator_requirements') }}">
                             <input type="hidden" name="req_mode" value="volunteer">
-                            <div class="fg"><label>Assigned Club</label><input type="text" value="{{ club['name'] }}" readonly style="background:#F1F5F9;"></div>
+                            <div class="fg">
+                                <label>Target Club *</label>
+                                {% if assigned_clubs is defined and assigned_clubs|length > 1 %}
+                                <select name="club_id" required>
+                                    {% for ac in assigned_clubs %}
+                                    <option value="{{ ac['id'] }}" {{ 'selected' if club and club['id'] == ac['id'] else '' }}>{{ ac['name'] }}</option>
+                                    {% endfor %}
+                                </select>
+                                {% else %}
+                                <input type="hidden" name="club_id" value="{{ club['id'] }}">
+                                <input type="text" value="{{ club['name'] }}" readonly style="background:#F1F5F9;">
+                                {% endif %}
+                            </div>
                             <div style="display: grid; grid-template-columns: 1.4fr 1fr; gap: 0.75rem;">
                                 <div class="fg"><label>Role / Title *</label><input type="text" name="title" required placeholder="e.g. Technical Volunteer"></div>
                                 <div class="fg"><label>Volunteers Needed *</label><input type="number" name="members_required" value="10" min="1" required></div>
@@ -57,6 +70,19 @@
                         <h3 style="margin: 0 0 1rem 0; font-size: 1.05rem; font-weight: 800; color: #059669;"><i class="fa-solid fa-paper-plane"></i> Submit Requirement Request to Secretary</h3>
                         <form method="POST" action="{{ url_for('coordinator_requirements') }}">
                             <input type="hidden" name="req_mode" value="to_secretary">
+                            <div class="fg">
+                                <label>Target Club *</label>
+                                {% if assigned_clubs is defined and assigned_clubs|length > 1 %}
+                                <select name="club_id" required>
+                                    {% for ac in assigned_clubs %}
+                                    <option value="{{ ac['id'] }}" {{ 'selected' if club and club['id'] == ac['id'] else '' }}>{{ ac['name'] }}</option>
+                                    {% endfor %}
+                                </select>
+                                {% else %}
+                                <input type="hidden" name="club_id" value="{{ club['id'] }}">
+                                <input type="text" value="{{ club['name'] }}" readonly style="background:#F1F5F9;">
+                                {% endif %}
+                            </div>
                             <div style="display: grid; grid-template-columns: 1.2fr 1fr; gap: 0.75rem;">
                                 <div class="fg">
                                     <label>Position Needed *</label>
@@ -87,6 +113,7 @@
                         <div style="display: flex; justify-content: space-between; align-items: start; flex-wrap: wrap; gap: 0.75rem;">
                             <div>
                                 <div style="display:flex;gap:0.45rem;align-items:center;flex-wrap:wrap;margin-bottom:0.25rem;">
+                                    <span style="background:#EEF2FF;color:#3730A3;padding:0.2rem 0.65rem;border-radius:999px;font-size:0.72rem;font-weight:800;">{{ r['club_name'] }}</span>
                                     <span style="background:#EFF6FF;color:#1D4ED8;padding:0.2rem 0.65rem;border-radius:999px;font-size:0.72rem;font-weight:800;">{{ r['position_type'] or 'Volunteer' }}</span>
                                     <span style="background:{{ '#DCFCE7' if r['approval_status']=='Approved' else ('#FEE2E2' if r['approval_status']=='Rejected' else '#FEF3C7') }};color:{{ '#166534' if r['approval_status']=='Approved' else ('#991B1B' if r['approval_status']=='Rejected' else '#92400E') }};padding:0.2rem 0.65rem;border-radius:999px;font-size:0.72rem;font-weight:800;">{{ r['approval_status'] or 'Approved' }} &bull; {{ r['status'] }}</span>
                                 </div>

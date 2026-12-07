@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Volunteer Management - {{ club['name'] }} - VIT Club Hub</title>
+    <title>Volunteer Management - {{ club_scope_label or club['name'] }} - VIT Club Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -16,11 +16,12 @@
 
         <main class="vit-main-content">
             <header class="vit-topbar" style="background: #FFFFFF; border-bottom: 1px solid #E2E8F0; padding: 1.25rem 2rem;">
-                <h2 style="font-size: 1.35rem; font-weight: 800; margin: 0;">Selected Volunteers &amp; Duty Management — {{ club['name'] }}</h2>
+                <h2 style="font-size: 1.35rem; font-weight: 800; margin: 0;">Selected Volunteers &amp; Duty Management — {{ club_scope_label or club['name'] }}</h2>
                 <span style="font-size: 0.84rem; color: #64748B;">Assign responsibilities, event duties, send instructions, and track volunteer participation.</span>
             </header>
 
             <div class="vit-dashboard-body" style="padding: 2rem;">
+                {% include 'components/club_filter_bar.html' %}
                 {% with messages = get_flashed_messages(with_categories=true) %}
                     {% if messages %}{% for category, message in messages %}
                         <div style="margin-bottom: 1.25rem; border-radius: 12px; padding: 0.9rem 1.2rem; font-weight: 600; background: #DCFCE7; color: #166534; border: 1px solid #BBF7D0;">{{ message }}</div>
@@ -32,17 +33,25 @@
                     <h3 style="margin: 0 0 1rem 0; font-size: 1.05rem; font-weight: 800;">Assign Responsibility / Event Duty</h3>
                     {% if selected %}
                     <form method="POST" action="{{ url_for('coordinator_selected_students') }}" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.85rem; align-items: end;">
+                        {% if assigned_clubs is defined and assigned_clubs|length > 1 %}
+                        <div>
+                            <label style="display:block;font-size:0.78rem;font-weight:700;margin-bottom:0.25rem;">Club *</label>
+                            <select name="club_id" required style="width:100%;padding:0.6rem;border:1px solid #CBD5E1;border-radius:8px;background:#FFF;">
+                                {% for ac in assigned_clubs %}<option value="{{ ac['id'] }}" {{ 'selected' if club and club['id'] == ac['id'] else '' }}>{{ ac['name'] }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        {% endif %}
                         <div>
                             <label style="display:block;font-size:0.78rem;font-weight:700;margin-bottom:0.25rem;">Select Volunteer *</label>
                             <select name="student_id" required style="width:100%;padding:0.6rem;border:1px solid #CBD5E1;border-radius:8px;background:#FFF;">
-                                {% for st in selected %}<option value="{{ st['sid'] }}">{{ st['student_name'] }} ({{ st['student_code'] }})</option>{% endfor %}
+                                {% for st in selected %}<option value="{{ st['sid'] }}">{{ st['student_name'] }} ({{ st['student_code'] }}) [{{ st['club_name'] }}]</option>{% endfor %}
                             </select>
                         </div>
                         <div>
                             <label style="display:block;font-size:0.78rem;font-weight:700;margin-bottom:0.25rem;">Event (Optional)</label>
                             <select name="event_id" style="width:100%;padding:0.6rem;border:1px solid #CBD5E1;border-radius:8px;background:#FFF;">
                                 <option value="">General Club Duty</option>
-                                {% for ev in events %}<option value="{{ ev['id'] }}">{{ ev['title'] }}</option>{% endfor %}
+                                {% for ev in events %}<option value="{{ ev['id'] }}">{{ ev['title'] }} [{{ ev['club_name'] }}]</option>{% endfor %}
                             </select>
                         </div>
                         <div>
@@ -62,8 +71,8 @@
                 <div style="background: #FFF; border: 1px solid #E2E8F0; border-radius: 18px; padding: 1.5rem; margin-bottom: 1.75rem;">
                     <h3 style="margin: 0 0 1rem 0; font-size: 1.05rem; font-weight: 800;">Selected Volunteers ({{ selected|length }})</h3>
                     {% for st in selected %}
-                    <div style="border-bottom: 1px solid #F1F5F9; padding: 0.7rem 0; display: flex; justify-content: space-between; align-items: center;">
-                        <div><strong>{{ st['student_name'] }}</strong> ({{ st['student_code'] }}) &bull; {{ st['student_dept'] }} ({{ st['student_year'] }})</div>
+                    <div style="border-bottom: 1px solid #F1F5F9; padding: 0.7rem 0; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                        <div><strong>{{ st['student_name'] }}</strong> ({{ st['student_code'] }}) &bull; {{ st['student_dept'] }} ({{ st['student_year'] }}) <span class="ds-badge ds-badge-secondary">{{ st['club_name'] }}</span></div>
                         <span style="font-size: 0.8rem; color: #16A34A; font-weight: 700;">Active Volunteer</span>
                     </div>
                     {% else %}<p style="color:#64748B;margin:0;">No selected volunteers yet.</p>{% endfor %}
@@ -75,7 +84,7 @@
                     {% for d in duties %}
                     <div style="border: 1px solid #E2E8F0; border-radius: 12px; padding: 0.9rem; margin-bottom: 0.65rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
                         <div>
-                            <strong>{{ d['student_name'] }}</strong> — {{ d['duty_title'] }} {% if d['event_title'] %}({{ d['event_title'] }}){% endif %}
+                            <strong>{{ d['student_name'] }}</strong> — {{ d['duty_title'] }} {% if d['event_title'] %}({{ d['event_title'] }}){% endif %} <span class="ds-badge ds-badge-secondary">{{ d['club_name'] }}</span>
                             <div style="font-size: 0.8rem; color: #475569;">{{ d['instructions'] or '' }}</div>
                         </div>
                         <form method="POST" action="{{ url_for('coordinator_duty_status', duty_id=d['id']) }}" style="display:flex;gap:0.4rem;">

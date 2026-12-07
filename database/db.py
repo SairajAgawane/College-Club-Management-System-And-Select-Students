@@ -49,6 +49,9 @@ def ensure_db_initialized():
                     and 'interviewer_id' in va_cols
                     and 'final_selection_authority_id' in va_cols
                     and has_interviews_tbl
+                    and bool(check_conn.execute(
+                        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='authority_club_assignments'"
+                    ).fetchone())
                 )
         finally:
             check_conn.close()
@@ -62,9 +65,21 @@ def ensure_db_initialized():
                 else:
                     needs_auth = mig_conn.execute("""
                         SELECT 1 FROM clubs c
-                        WHERE NOT EXISTS (SELECT 1 FROM admins a WHERE a.assigned_club_id = c.id AND a.role IN ('Club Coordinator', 'Coordinator') AND a.status = 'Active')
-                           OR NOT EXISTS (SELECT 1 FROM admins a WHERE a.assigned_club_id = c.id AND a.role IN ('Club Secretary', 'Secretary') AND a.status = 'Active')
-                           OR NOT EXISTS (SELECT 1 FROM admins a WHERE a.assigned_club_id = c.id AND a.role IN ('Club President', 'President') AND a.status = 'Active')
+                        WHERE NOT EXISTS (
+                            SELECT 1 FROM authority_club_assignments aca
+                            JOIN admins a ON aca.admin_id = a.id
+                            WHERE aca.club_id = c.id AND aca.role IN ('Club Coordinator', 'Coordinator') AND a.status = 'Active'
+                        )
+                        OR NOT EXISTS (
+                            SELECT 1 FROM authority_club_assignments aca
+                            JOIN admins a ON aca.admin_id = a.id
+                            WHERE aca.club_id = c.id AND aca.role IN ('Club Secretary', 'Secretary') AND a.status = 'Active'
+                        )
+                        OR NOT EXISTS (
+                            SELECT 1 FROM authority_club_assignments aca
+                            JOIN admins a ON aca.admin_id = a.id
+                            WHERE aca.club_id = c.id AND aca.role IN ('Club President', 'President') AND a.status = 'Active'
+                        )
                         LIMIT 1
                     """).fetchone()
                     needs_backfill = mig_conn.execute("""
@@ -74,6 +89,7 @@ def ensure_db_initialized():
                     """).fetchone()
                     if needs_auth or needs_backfill:
                         ensure_club_authorities(mig_conn)
+                        sync_and_merge_technical_coding_authorities(mig_conn)
                         backfill_application_routing(mig_conn)
             finally:
                 mig_conn.close()
@@ -295,8 +311,9 @@ def init_db():
     # Seed Demo Student and Applications
     seed_students_and_apps(conn)
 
-    # Ensure every club has assigned Coordinator, Secretary, and President and backfill routing
+    # Ensure every club has assigned Coordinator, Secretary, and President, merge Tech+Coding, and backfill routing
     ensure_club_authorities(conn)
+    sync_and_merge_technical_coding_authorities(conn)
     backfill_application_routing(conn)
 
     conn.close()
@@ -393,6 +410,20 @@ def migrate_columns(conn):
         if col_name not in va_cols:
             cursor.execute(f"ALTER TABLE volunteer_applications ADD COLUMN {col_name} {col_type}")
 
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS authority_club_assignments (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            admin_id INTEGER NOT NULL,
+            club_id INTEGER NOT NULL,
+            role TEXT NOT NULL,
+            is_primary INTEGER DEFAULT 0,
+            assigned_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(admin_id, club_id, role),
+            FOREIGN KEY (admin_id) REFERENCES admins(id) ON DELETE CASCADE,
+            FOREIGN KEY (club_id) REFERENCES clubs(id) ON DELETE CASCADE
+        )
+    ''')
+
     # Dedicated normalized interview schedules & results table linked to application, student, club, and interviewer
     cursor.execute('''
         CREATE TABLE IF NOT EXISTS application_interviews (
@@ -424,6 +455,7 @@ def migrate_columns(conn):
 
     conn.commit()
     ensure_club_authorities(conn)
+    sync_and_merge_technical_coding_authorities(conn)
     backfill_application_routing(conn)
 
 
@@ -434,6 +466,239 @@ AUTHORITY_ROLE_MAP = {
     'Secretary': 'President',
     'President': 'Faculty Admin',
 }
+
+ROLE_VARIANTS = {
+    'Coordinator': ('Club Coordinator', 'Coordinator'),
+    'Secretary': ('Club Secretary', 'Secretary'),
+    'President': ('Club President', 'President'),
+}
+
+
+def normalize_authority_role(role_str):
+    r = (role_str or '').strip().lower()
+    if 'coordinator' in r:
+        return 'Coordinator'
+    if 'secretary' in r:
+        return 'Secretary'
+    if 'president' in r:
+        return 'President'
+    if 'faculty' in r or r == 'admin':
+        return 'Faculty Admin'
+    return ''
+
+
+def _sync_base_club_assignments(conn):
+    """Ensure every active club authority with assigned_club_id or secretary_club_assignments has a row in authority_club_assignments."""
+    cursor = conn.cursor()
+    has_aca = cursor.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='authority_club_assignments'"
+    ).fetchone()
+    if not has_aca:
+        return
+    for row in cursor.execute(
+        "SELECT id, assigned_club_id, role FROM admins WHERE status = 'Active' AND assigned_club_id IS NOT NULL"
+    ).fetchall():
+        norm = normalize_authority_role(row[2])
+        if norm in ('Coordinator', 'Secretary', 'President'):
+            cursor.execute("""
+                INSERT OR IGNORE INTO authority_club_assignments (admin_id, club_id, role, is_primary)
+                VALUES (?, ?, ?, 1)
+            """, (row[0], row[1], norm))
+
+    if cursor.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='secretary_club_assignments'").fetchone():
+        for row in cursor.execute("""
+            SELECT sca.secretary_id, sca.club_id
+            FROM secretary_club_assignments sca
+            JOIN admins a ON sca.secretary_id = a.id
+            WHERE a.status = 'Active'
+        """).fetchall():
+            cursor.execute("""
+                INSERT OR IGNORE INTO authority_club_assignments (admin_id, club_id, role, is_primary)
+                VALUES (?, ?, 'Secretary', 0)
+            """, (row[0], row[1]))
+    conn.commit()
+
+
+def get_authority_clubs(conn, admin):
+    """Return all Club rows managed by an authority using many-to-many assignments without duplicates."""
+    if not admin:
+        return []
+    admin_id = admin['id'] if isinstance(admin, sqlite3.Row) else admin.get('id')
+    role_raw = admin['role'] if isinstance(admin, sqlite3.Row) else admin.get('role')
+    norm = normalize_authority_role(role_raw)
+    if norm not in ('Coordinator', 'Secretary', 'President'):
+        return []
+
+    has_aca = conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='authority_club_assignments'"
+    ).fetchone()
+    if has_aca:
+        rows = conn.execute("""
+            SELECT DISTINCT c.*
+            FROM clubs c
+            LEFT JOIN authority_club_assignments aca ON aca.club_id = c.id AND aca.admin_id = ? AND aca.role = ?
+            LEFT JOIN secretary_club_assignments sca ON sca.club_id = c.id AND sca.secretary_id = ? AND ? = 'Secretary'
+            WHERE aca.id IS NOT NULL
+               OR sca.id IS NOT NULL
+               OR c.id = (SELECT assigned_club_id FROM admins WHERE id = ? AND status = 'Active')
+            ORDER BY c.id ASC
+        """, (admin_id, norm, admin_id, norm, admin_id)).fetchall()
+    else:
+        rows = conn.execute("""
+            SELECT c.* FROM clubs c
+            WHERE c.id = (SELECT assigned_club_id FROM admins WHERE id = ? AND status = 'Active')
+            ORDER BY c.id ASC
+        """, (admin_id,)).fetchall()
+    return rows
+
+
+def get_authority_club_ids(conn, admin):
+    return [c['id'] for c in get_authority_clubs(conn, admin)]
+
+
+def sync_and_merge_technical_coding_authorities(conn):
+    """Merge duplicate Technical Club & Coding Club Coordinator/Secretary/President logins into one unified login per role."""
+    cursor = conn.cursor()
+    _sync_base_club_assignments(conn)
+
+    tc = cursor.execute("""
+        SELECT id, name FROM clubs
+        WHERE LOWER(name) IN ('technical club', 'trf (technical research forum)')
+        ORDER BY CASE WHEN LOWER(name) = 'technical club' THEN 0 ELSE 1 END, id ASC
+        LIMIT 1
+    """).fetchone()
+    cc = cursor.execute("""
+        SELECT id, name FROM clubs
+        WHERE LOWER(name) IN ('coding club', 'coding club vit pune')
+        ORDER BY CASE WHEN LOWER(name) = 'coding club' THEN 0 ELSE 1 END, id ASC
+        LIMIT 1
+    """).fetchone()
+    if not (tc and cc):
+        return
+
+    tc_id, tc_name = tc[0], tc[1]
+    cc_id, cc_name = cc[0], cc[1]
+    pair_ids = (tc_id, cc_id)
+
+    role_specs = [
+        ('Coordinator', ('Club Coordinator', 'Coordinator'), 'coord_cc', 'Priya Joshi (Coordinator, Technical & Coding Clubs)', 'Club Coordinator'),
+        ('Secretary', ('Club Secretary', 'Secretary'), 'secretary_cc', 'Rohan Kulkarni (Secretary, Technical & Coding Clubs)', 'Club Secretary'),
+        ('President', ('Club President', 'President'), 'president_cc', 'Aman Verma (President, Technical & Coding Clubs)', 'Club President'),
+    ]
+
+    for norm_role, variants, preferred_username, merged_full_name, canonical_role in role_specs:
+        v_ph = ",".join("?" for _ in variants)
+        # Find preferred primary account, or any active account on Coding/Technical club
+        primary = cursor.execute(
+            "SELECT * FROM admins WHERE username = ? LIMIT 1", (preferred_username,)
+        ).fetchone()
+        if not primary:
+            primary = cursor.execute(f"""
+                SELECT a.* FROM admins a
+                WHERE a.role IN ({v_ph}) AND a.assigned_club_id IN (?, ?) AND a.status = 'Active'
+                ORDER BY CASE WHEN a.assigned_club_id = ? THEN 0 ELSE 1 END, a.id ASC
+                LIMIT 1
+            """, (*variants, tc_id, cc_id, cc_id)).fetchone()
+        if not primary:
+            continue
+
+        common_id = primary['id']
+        cursor.execute("""
+            UPDATE admins
+            SET status = 'Active', role = ?, assigned_club_id = ?, full_name = ?
+            WHERE id = ?
+        """, (canonical_role, cc_id, merged_full_name, common_id))
+
+        # Assign BOTH Technical Club and Coding Club to the unified login via many-to-many table
+        for cid, is_prim in ((tc_id, 0), (cc_id, 1)):
+            cursor.execute("""
+                INSERT INTO authority_club_assignments (admin_id, club_id, role, is_primary)
+                VALUES (?, ?, ?, ?)
+                ON CONFLICT(admin_id, club_id, role) DO UPDATE SET is_primary = excluded.is_primary
+            """, (common_id, cid, norm_role, is_prim))
+
+        if norm_role == 'Secretary':
+            for cid in pair_ids:
+                cursor.execute(
+                    "INSERT OR IGNORE INTO secretary_club_assignments (secretary_id, club_id) VALUES (?, ?)",
+                    (common_id, cid)
+                )
+                cursor.execute("UPDATE clubs SET secretary_id = ? WHERE id = ?", (common_id, cid))
+
+        # Find all duplicate accounts for Technical Club or Coding Club in this role
+        dup_rows = cursor.execute(f"""
+            SELECT DISTINCT a.id FROM admins a
+            WHERE a.id != ?
+              AND a.role IN ({v_ph})
+              AND (
+                  a.assigned_club_id IN (?, ?)
+                  OR a.id IN (SELECT aca.admin_id FROM authority_club_assignments aca WHERE aca.club_id IN (?, ?) AND aca.role = ?)
+              )
+        """, (common_id, *variants, tc_id, cc_id, tc_id, cc_id, norm_role)).fetchall()
+        dup_ids = [d[0] for d in dup_rows]
+
+        for old_id in dup_ids:
+            # Preserve row in admins for audit/history FKs, mark status='Merged' so separate login is disabled
+            cursor.execute(
+                "UPDATE admins SET status = 'Merged' WHERE id = ? AND status = 'Active'",
+                (old_id,)
+            )
+            # Clear many-to-many assignment links for the merged duplicate (keep only unified account active)
+            cursor.execute("DELETE FROM authority_club_assignments WHERE admin_id = ? AND club_id IN (?, ?)", (old_id, tc_id, cc_id))
+            if norm_role == 'Secretary':
+                cursor.execute("DELETE FROM secretary_club_assignments WHERE secretary_id = ? AND club_id IN (?, ?)", (old_id, tc_id, cc_id))
+
+            # Reassign operational references for Technical & Coding clubs to unified common_id (without touching historical text evaluated_by)
+            if norm_role == 'Coordinator':
+                cursor.execute("UPDATE volunteer_positions SET coordinator_id = ? WHERE club_id IN (?, ?) AND coordinator_id = ?", (common_id, tc_id, cc_id, old_id))
+                cursor.execute("UPDATE volunteer_applications SET coordinator_id = ? WHERE club_id IN (?, ?) AND coordinator_id = ?", (common_id, tc_id, cc_id, old_id))
+                cursor.execute("UPDATE volunteer_duties SET coordinator_id = ? WHERE club_id IN (?, ?) AND coordinator_id = ?", (common_id, tc_id, cc_id, old_id))
+                cursor.execute("UPDATE secretary_instructions SET coordinator_id = ? WHERE club_id IN (?, ?) AND coordinator_id = ?", (common_id, tc_id, cc_id, old_id))
+            elif norm_role == 'Secretary':
+                cursor.execute("UPDATE volunteer_positions SET created_by_secretary_id = ? WHERE club_id IN (?, ?) AND created_by_secretary_id = ?", (common_id, tc_id, cc_id, old_id))
+                cursor.execute("UPDATE secretary_instructions SET secretary_id = ? WHERE club_id IN (?, ?) AND secretary_id = ?", (common_id, tc_id, cc_id, old_id))
+                cursor.execute("UPDATE events SET created_by_secretary_id = ? WHERE club_id IN (?, ?) AND created_by_secretary_id = ?", (common_id, tc_id, cc_id, old_id))
+            elif norm_role == 'President':
+                cursor.execute("UPDATE president_instructions SET president_admin_id = ? WHERE club_id IN (?, ?) AND president_admin_id = ?", (common_id, tc_id, cc_id, old_id))
+                cursor.execute("UPDATE club_registration_requests SET president_admin_id = ? WHERE president_admin_id = ?", (common_id, old_id))
+
+            cursor.execute("""
+                UPDATE volunteer_applications
+                SET assigned_approver_id = ?
+                WHERE club_id IN (?, ?) AND assigned_approver_id = ?
+            """, (common_id, tc_id, cc_id, old_id))
+            cursor.execute("""
+                UPDATE volunteer_applications
+                SET interviewer_id = ?
+                WHERE club_id IN (?, ?) AND interviewer_id = ?
+            """, (common_id, tc_id, cc_id, old_id))
+            cursor.execute("""
+                UPDATE application_interviews
+                SET interviewer_id = ?
+                WHERE club_id IN (?, ?) AND interviewer_id = ?
+            """, (common_id, tc_id, cc_id, old_id))
+            cursor.execute("""
+                UPDATE volunteer_positions
+                SET published_by_admin_id = ?
+                WHERE club_id IN (?, ?) AND published_by_admin_id = ?
+            """, (common_id, tc_id, cc_id, old_id))
+            cursor.execute("""
+                UPDATE events
+                SET submitted_by_admin_id = ?
+                WHERE club_id IN (?, ?) AND submitted_by_admin_id = ?
+            """, (common_id, tc_id, cc_id, old_id))
+            cursor.execute("""
+                UPDATE notifications
+                SET admin_id = ?
+                WHERE club_id IN (?, ?) AND admin_id = ?
+            """, (common_id, tc_id, cc_id, old_id))
+            cursor.execute("""
+                UPDATE messages
+                SET receiver_admin_id = ?
+                WHERE club_id IN (?, ?) AND receiver_admin_id = ?
+            """, (common_id, tc_id, cc_id, old_id))
+
+    conn.commit()
 
 
 def ensure_club_authorities(conn):
@@ -472,12 +737,15 @@ def ensure_club_authorities(conn):
         slug = re.sub(r'[^a-z0-9]+', '', cname.lower())[:10] or f"club{cid}"
 
         # 1. Club Coordinator
-        has_coord = cursor.execute(
-            "SELECT id FROM admins WHERE assigned_club_id = ? AND role IN ('Club Coordinator', 'Coordinator') AND status = 'Active' LIMIT 1",
-            (cid,)
-        ).fetchone()
+        has_coord = cursor.execute("""
+            SELECT a.id FROM admins a
+            LEFT JOIN authority_club_assignments aca ON aca.admin_id = a.id AND aca.club_id = ? AND aca.role = 'Coordinator'
+            WHERE a.status = 'Active'
+              AND (aca.id IS NOT NULL OR (a.assigned_club_id = ? AND a.role IN ('Club Coordinator', 'Coordinator')))
+            LIMIT 1
+        """, (cid, cid)).fetchone()
         if not has_coord:
-            base_coord = "coord_trf" if cid == 1 else ("coord_cc" if cid == 2 else f"coord_{slug}_{cid}")
+            base_coord = "coord_cc" if cid in (1, 2) else f"coord_{slug}_{cid}"
             uname = _unique_username(base_coord)
             full_name = f"{fac_name} (Coordinator, {cname})" if fac_name and len(fac_name) > 2 else f"{cname} Coordinator"
             email = f"{uname}@vit.edu"
@@ -485,14 +753,19 @@ def ensure_club_authorities(conn):
                 INSERT INTO admins (username, password, full_name, email, role, assigned_club_id, status)
                 VALUES (?, ?, ?, ?, 'Club Coordinator', ?, 'Active')
             """, (uname, coord_pw, full_name, email, cid))
+            new_cid = cursor.lastrowid
+            cursor.execute("INSERT OR IGNORE INTO authority_club_assignments (admin_id, club_id, role, is_primary) VALUES (?, ?, 'Coordinator', 1)", (new_cid, cid))
 
         # 2. Club Secretary
-        has_sec = cursor.execute(
-            "SELECT id FROM admins WHERE assigned_club_id = ? AND role IN ('Club Secretary', 'Secretary') AND status = 'Active' LIMIT 1",
-            (cid,)
-        ).fetchone()
+        has_sec = cursor.execute("""
+            SELECT a.id FROM admins a
+            LEFT JOIN authority_club_assignments aca ON aca.admin_id = a.id AND aca.club_id = ? AND aca.role = 'Secretary'
+            WHERE a.status = 'Active'
+              AND (aca.id IS NOT NULL OR (a.assigned_club_id = ? AND a.role IN ('Club Secretary', 'Secretary')))
+            LIMIT 1
+        """, (cid, cid)).fetchone()
         if not has_sec:
-            base_sec = "sec_trf" if cid == 1 else ("secretary_cc" if cid == 2 else f"sec_{slug}_{cid}")
+            base_sec = "secretary_cc" if cid in (1, 2) else f"sec_{slug}_{cid}"
             uname = _unique_username(base_sec)
             full_name = f"{cname} Secretary"
             email = f"{uname}@vit.edu"
@@ -501,6 +774,7 @@ def ensure_club_authorities(conn):
                 VALUES (?, ?, ?, ?, 'Club Secretary', ?, 'Active')
             """, (uname, sec_pw, full_name, email, cid))
             new_sec_id = cursor.lastrowid
+            cursor.execute("INSERT OR IGNORE INTO authority_club_assignments (admin_id, club_id, role, is_primary) VALUES (?, ?, 'Secretary', 1)", (new_sec_id, cid))
             cursor.execute(
                 "INSERT OR IGNORE INTO secretary_club_assignments (secretary_id, club_id) VALUES (?, ?)",
                 (new_sec_id, cid)
@@ -511,12 +785,15 @@ def ensure_club_authorities(conn):
             )
 
         # 3. Club President
-        has_pres = cursor.execute(
-            "SELECT id FROM admins WHERE assigned_club_id = ? AND role IN ('Club President', 'President') AND status = 'Active' LIMIT 1",
-            (cid,)
-        ).fetchone()
+        has_pres = cursor.execute("""
+            SELECT a.id FROM admins a
+            LEFT JOIN authority_club_assignments aca ON aca.admin_id = a.id AND aca.club_id = ? AND aca.role = 'President'
+            WHERE a.status = 'Active'
+              AND (aca.id IS NOT NULL OR (a.assigned_club_id = ? AND a.role IN ('Club President', 'President')))
+            LIMIT 1
+        """, (cid, cid)).fetchone()
         if not has_pres:
-            base_pres = "pres_trf" if cid == 1 else ("president_cc" if cid == 2 else f"pres_{slug}_{cid}")
+            base_pres = "president_cc" if cid in (1, 2) else f"pres_{slug}_{cid}"
             uname = _unique_username(base_pres)
             full_name = f"{stu_name} (President, {cname})" if stu_name and len(stu_name) > 2 else f"{cname} President"
             email = f"{uname}@vit.edu"
@@ -524,12 +801,14 @@ def ensure_club_authorities(conn):
                 INSERT INTO admins (username, password, full_name, email, role, assigned_club_id, status)
                 VALUES (?, ?, ?, ?, 'Club President', ?, 'Active')
             """, (uname, pres_pw, full_name, email, cid))
+            new_pid = cursor.lastrowid
+            cursor.execute("INSERT OR IGNORE INTO authority_club_assignments (admin_id, club_id, role, is_primary) VALUES (?, ?, 'President', 1)", (new_pid, cid))
 
     conn.commit()
 
 
 def resolve_application_approver(conn, club_id, applied_position, position_id=None):
-    """Dynamically resolve (assigned_approver_id, approving_authority_role) using DB relationships."""
+    """Dynamically resolve (assigned_approver_id, approving_authority_role) using many-to-many club assignments."""
     pos_type = (applied_position or 'Volunteer').strip()
     authority_role = AUTHORITY_ROLE_MAP.get(pos_type, 'Coordinator')
     approver_id = None
@@ -540,40 +819,51 @@ def resolve_application_approver(conn, club_id, applied_position, position_id=No
                 SELECT a.id
                 FROM volunteer_positions vp
                 JOIN admins a ON vp.coordinator_id = a.id
-                WHERE vp.id = ? AND vp.club_id = ? AND a.assigned_club_id = ?
+                WHERE vp.id = ? AND vp.club_id = ?
                   AND a.role IN ('Club Coordinator', 'Coordinator') AND a.status = 'Active'
+                  AND (a.assigned_club_id = ? OR EXISTS (
+                      SELECT 1 FROM authority_club_assignments aca
+                      WHERE aca.admin_id = a.id AND aca.club_id = ? AND aca.role = 'Coordinator'
+                  ))
                 LIMIT 1
-            """, (position_id, club_id, club_id)).fetchone()
+            """, (position_id, club_id, club_id, club_id)).fetchone()
             if row:
                 approver_id = row[0]
         if not approver_id:
             row = conn.execute("""
-                SELECT id FROM admins
-                WHERE assigned_club_id = ? AND role IN ('Club Coordinator', 'Coordinator') AND status = 'Active'
-                ORDER BY CASE WHEN role = 'Club Coordinator' THEN 0 ELSE 1 END, id DESC
+                SELECT a.id FROM admins a
+                LEFT JOIN authority_club_assignments aca ON aca.admin_id = a.id AND aca.club_id = ? AND aca.role = 'Coordinator'
+                WHERE a.status = 'Active' AND a.role IN ('Club Coordinator', 'Coordinator')
+                  AND (aca.id IS NOT NULL OR a.assigned_club_id = ?)
+                ORDER BY CASE WHEN aca.id IS NOT NULL THEN 0 ELSE 1 END,
+                         CASE WHEN a.role = 'Club Coordinator' THEN 0 ELSE 1 END,
+                         a.id DESC
                 LIMIT 1
-            """, (club_id,)).fetchone()
+            """, (club_id, club_id)).fetchone()
             if row:
                 approver_id = row[0]
     elif authority_role == 'Secretary':
         row = conn.execute("""
-            SELECT id FROM admins
-            WHERE status = 'Active' AND role IN ('Club Secretary', 'Secretary')
-              AND (assigned_club_id = ? OR (assigned_club_id IS NULL AND id IN (
+            SELECT a.id FROM admins a
+            LEFT JOIN authority_club_assignments aca ON aca.admin_id = a.id AND aca.club_id = ? AND aca.role = 'Secretary'
+            WHERE a.status = 'Active' AND a.role IN ('Club Secretary', 'Secretary')
+              AND (aca.id IS NOT NULL OR a.assigned_club_id = ? OR a.id IN (
                   SELECT secretary_id FROM secretary_club_assignments WHERE club_id = ?
-              )))
-            ORDER BY CASE WHEN assigned_club_id = ? THEN 0 ELSE 1 END, id ASC
+              ))
+            ORDER BY CASE WHEN aca.id IS NOT NULL THEN 0 ELSE 1 END, a.id ASC
             LIMIT 1
         """, (club_id, club_id, club_id)).fetchone()
         if row:
             approver_id = row[0]
     elif authority_role == 'President':
         row = conn.execute("""
-            SELECT id FROM admins
-            WHERE assigned_club_id = ? AND role IN ('Club President', 'President') AND status = 'Active'
-            ORDER BY id ASC
+            SELECT a.id FROM admins a
+            LEFT JOIN authority_club_assignments aca ON aca.admin_id = a.id AND aca.club_id = ? AND aca.role = 'President'
+            WHERE a.status = 'Active' AND a.role IN ('Club President', 'President')
+              AND (aca.id IS NOT NULL OR a.assigned_club_id = ?)
+            ORDER BY CASE WHEN aca.id IS NOT NULL THEN 0 ELSE 1 END, a.id ASC
             LIMIT 1
-        """, (club_id,)).fetchone()
+        """, (club_id, club_id)).fetchone()
         if row:
             approver_id = row[0]
     elif authority_role == 'Faculty Admin':
@@ -590,23 +880,8 @@ def resolve_application_approver(conn, club_id, applied_position, position_id=No
 
 
 def backfill_application_routing(conn):
-    """Safely backfill missing approver/authority IDs and enforce strict club-wise secretary assignments."""
+    """Safely backfill missing approver/authority IDs without wiping legitimate multi-club secretary links."""
     cursor = conn.cursor()
-
-    # Keep secretary_club_assignments aligned with admins.assigned_club_id when assigned_club_id is set
-    has_sca = cursor.execute(
-        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='secretary_club_assignments'"
-    ).fetchone()
-    if has_sca:
-        cursor.execute("""
-            DELETE FROM secretary_club_assignments
-            WHERE secretary_id IN (SELECT id FROM admins WHERE assigned_club_id IS NOT NULL)
-              AND NOT EXISTS (
-                  SELECT 1 FROM admins a
-                  WHERE a.id = secretary_club_assignments.secretary_id
-                    AND a.assigned_club_id = secretary_club_assignments.club_id
-              )
-        """)
 
     has_va = cursor.execute(
         "SELECT 1 FROM sqlite_master WHERE type='table' AND name='volunteer_applications'"
@@ -644,19 +919,29 @@ def backfill_application_routing(conn):
             if adm:
                 eval_by_id = adm[0]
 
+        if approver_id:
+            st_chk = cursor.execute("SELECT status FROM admins WHERE id = ?", (approver_id,)).fetchone()
+            if not st_chk or st_chk[0] != 'Active':
+                approver_id = None
+                coord_id = None
+
         if not approver_id:
             if pos_type in ('Volunteer', 'Club Volunteer') and eval_by_id:
-                adm_chk = cursor.execute(
-                    "SELECT id FROM admins WHERE id = ? AND assigned_club_id = ? AND role IN ('Club Coordinator', 'Coordinator') AND status = 'Active'",
-                    (eval_by_id, r[1])
-                ).fetchone()
+                adm_chk = cursor.execute("""
+                    SELECT a.id FROM admins a
+                    LEFT JOIN authority_club_assignments aca ON aca.admin_id = a.id AND aca.club_id = ? AND aca.role = 'Coordinator'
+                    WHERE a.id = ? AND a.role IN ('Club Coordinator', 'Coordinator') AND a.status = 'Active'
+                      AND (aca.id IS NOT NULL OR a.assigned_club_id = ?)
+                """, (r[1], eval_by_id, r[1])).fetchone()
                 if adm_chk:
                     approver_id = adm_chk[0]
             if not approver_id and pos_type in ('Volunteer', 'Club Volunteer') and coord_id:
-                adm_chk = cursor.execute(
-                    "SELECT id FROM admins WHERE id = ? AND assigned_club_id = ? AND role IN ('Club Coordinator', 'Coordinator') AND status = 'Active'",
-                    (coord_id, r[1])
-                ).fetchone()
+                adm_chk = cursor.execute("""
+                    SELECT a.id FROM admins a
+                    LEFT JOIN authority_club_assignments aca ON aca.admin_id = a.id AND aca.club_id = ? AND aca.role = 'Coordinator'
+                    WHERE a.id = ? AND a.role IN ('Club Coordinator', 'Coordinator') AND a.status = 'Active'
+                      AND (aca.id IS NOT NULL OR a.assigned_club_id = ?)
+                """, (r[1], coord_id, r[1])).fetchone()
                 if adm_chk:
                     approver_id = adm_chk[0]
             if not approver_id:

@@ -18,7 +18,7 @@
             <header class="vit-topbar" style="padding: 1.2rem 2rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
                 <div>
                     <h2 style="font-size: 1.35rem; font-weight: 800; margin: 0; color: #111827;">Notifications &amp; Directives</h2>
-                    <span style="font-size: 0.84rem; color: #64748B;">New student applications, event updates, and Secretary instructions for <strong>{{ club['name'] }}</strong>.</span>
+                    <span style="font-size: 0.84rem; color: #64748B;">New student applications, event updates, and Secretary instructions for <strong>{{ club_scope_label or club['name'] }}</strong>.</span>
                 </div>
                 <div style="display:flex;gap:0.55rem;">
                     <form method="POST" action="{{ url_for('coordinator_mark_all_notifs_read') }}">
@@ -31,6 +31,7 @@
             </header>
 
             <div style="padding: 2rem; max-width: 1020px;">
+                {% include 'components/club_filter_bar.html' %}
                 {% with messages = get_flashed_messages(with_categories=true) %}
                     {% if messages %}{% for category, message in messages %}
                         <div class="ds-card" style="margin-bottom: 1.25rem; padding: 0.95rem 1.25rem; font-weight: 700; background: #DCFCE7; border-color: #BBF7D0; color: #16A34A;">{{ message }}</div>

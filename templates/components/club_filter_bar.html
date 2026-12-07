@@ -1,0 +1,26 @@
+{% if assigned_clubs is defined and assigned_clubs|length > 1 %}
+<div class="ds-card" style="margin-bottom: 1.35rem; padding: 0.85rem 1.15rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 14px;">
+    <div style="display: flex; align-items: center; gap: 0.55rem; flex-wrap: wrap;">
+        <span style="font-size: 0.78rem; font-weight: 800; color: #475569; text-transform: uppercase; letter-spacing: 0.04em; margin-right: 0.25rem;">
+            <i class="fa-solid fa-filter" style="color: #2563EB;"></i> Club View:
+        </span>
+        {% set active_cf = club_filter|string if club_filter is defined and club_filter else 'all' %}
+        {% set st_q = ('&status=' ~ (status_filter|urlencode)) if status_filter is defined and status_filter and status_filter != 'All' else '' %}
+        <a href="?club_id=all{{ st_q }}"
+           data-club-filter="all"
+           style="padding: 0.42rem 0.9rem; border-radius: 999px; font-size: 0.8rem; font-weight: 700; text-decoration: none; border: 1px solid {{ '#2563EB' if active_cf == 'all' else '#CBD5E1' }}; background: {{ 'linear-gradient(135deg, #2563EB, #4F46E5)' if active_cf == 'all' else '#F8FAFC' }}; color: {{ '#FFFFFF' if active_cf == 'all' else '#334155' }}; transition: all 0.15s;">
+            All Clubs ({{ assigned_clubs|length }})
+        </a>
+        {% for ac in assigned_clubs %}
+        <a href="?club_id={{ ac['id'] }}{{ st_q }}"
+           data-club-filter="{{ ac['id'] }}"
+           style="padding: 0.42rem 0.9rem; border-radius: 999px; font-size: 0.8rem; font-weight: 700; text-decoration: none; border: 1px solid {{ '#2563EB' if active_cf == (ac['id']|string) else '#CBD5E1' }}; background: {{ 'linear-gradient(135deg, #2563EB, #4F46E5)' if active_cf == (ac['id']|string) else '#F8FAFC' }}; color: {{ '#FFFFFF' if active_cf == (ac['id']|string) else '#334155' }}; transition: all 0.15s;">
+            {{ ac['name'] }}
+        </a>
+        {% endfor %}
+    </div>
+    <span style="font-size: 0.76rem; font-weight: 700; color: #0284C7; background: #EFF6FF; padding: 0.3rem 0.75rem; border-radius: 999px; border: 1px solid #BFDBFE;">
+        <i class="fa-solid fa-building"></i> Showing: {{ club_scope_label or (club['name'] if club else 'All Assigned Clubs') }}
+    </span>
+</div>
+{% endif %}

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Volunteer Applications - {{ club['name'] }}</title>
+    <title>Volunteer Applications - {{ club_scope_label or club['name'] }}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -18,9 +18,10 @@
             <header class="vit-topbar" style="padding: 1.2rem 2rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
                 <div>
                     <h2 style="font-size: 1.35rem; font-weight: 800; margin: 0; color: #111827;">Volunteer Applications ({{ applications|length }})</h2>
-                    <span style="font-size: 0.84rem; color: #64748B;">Manage Volunteer applicants for <strong style="color:#2563EB;">{{ club['name'] }}</strong>, preview/download resumes, and update status.</span>
+                    <span style="font-size: 0.84rem; color: #64748B;">Manage Volunteer applicants for <strong style="color:#2563EB;">{{ club_scope_label or club['name'] }}</strong>, preview/download resumes, and update status.</span>
                 </div>
                 <form method="GET" action="{{ url_for('coordinator_applications') }}" style="display:flex;gap:0.5rem;align-items:center;">
+                    <input type="hidden" name="club_id" value="{{ club_filter or 'all' }}">
                     <select name="status" onchange="this.form.submit()" style="padding:0.55rem 0.9rem;border-radius:10px;border:1px solid #CBD5E1;background:#FFF;font-weight:600;">
                         <option value="All" {{ 'selected' if status_filter == 'All' else '' }}>All Statuses</option>
                         <option value="Pending" {{ 'selected' if status_filter == 'Pending' else '' }}>Pending</option>
@@ -34,6 +35,7 @@
             </header>
 
             <div style="padding: 2rem;">
+                {% include 'components/club_filter_bar.html' %}
                 {% with messages = get_flashed_messages(with_categories=true) %}
                     {% if messages %}{% for category, message in messages %}
                         <div class="ds-card" style="margin-bottom: 1.25rem; padding: 0.95rem 1.25rem; font-weight: 700; background: #EFF6FF; border-color: #BFDBFE; color: #2563EB;">{{ message }}</div>

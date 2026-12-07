@@ -26,6 +26,7 @@
             </header>
 
             <div style="padding: 2rem; max-width: 960px;">
+                {% include 'components/club_filter_bar.html' %}
                 {% with messages = get_flashed_messages(with_categories=true) %}
                     {% if messages %}{% for category, message in messages %}
                         <div style="margin-bottom: 1.25rem; border-radius: 12px; padding: 0.9rem 1.2rem; font-weight: 600; background: #DCFCE7; color: #166534; border: 1px solid #BBF7D0;">{{ message }}</div>
@@ -35,7 +36,17 @@
                 <div style="background:#FFF;border:1px solid #E2E8F0;border-radius:18px;padding:1.65rem;margin-bottom:1.75rem;">
                     <h3 style="margin:0 0 1rem 0;font-size:1.05rem;font-weight:800;">Dispatch Club Instruction</h3>
                     <form method="POST" action="{{ url_for('president_instructions') }}">
-                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;">
+                        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(200px, 1fr));gap:1rem;">
+                            {% if assigned_clubs is defined and assigned_clubs|length > 1 %}
+                            <div class="fg">
+                                <label>Target Club *</label>
+                                <select name="club_id" required>
+                                    {% for ac in assigned_clubs %}<option value="{{ ac['id'] }}" {{ 'selected' if club and club['id'] == ac['id'] else '' }}>{{ ac['name'] }}</option>{% endfor %}
+                                </select>
+                            </div>
+                            {% else %}
+                            <input type="hidden" name="club_id" value="{{ club['id'] }}">
+                            {% endif %}
                             <div class="fg">
                                 <label>Target Role *</label>
                                 <select name="target_role" required>
@@ -57,7 +68,9 @@
                     <h3 style="margin:0 0 1rem 0;font-size:1.05rem;font-weight:800;">Sent Instructions</h3>
                     {% for si in sent_instructions %}
                     <div style="border:1px solid #E2E8F0;border-radius:12px;padding:1rem;margin-bottom:0.6rem;background:#F8FAFC;">
-                        <strong>{{ si['title'] }}</strong> <span style="font-size:0.76rem;color:#2563EB;">To: {{ si['target_role'] }}</span>
+                        <strong>{{ si['title'] }}</strong>
+                        <span class="ds-badge ds-badge-secondary" style="margin-left:0.35rem;">{{ si['club_name'] }}</span>
+                        <span style="font-size:0.76rem;color:#2563EB;margin-left:0.35rem;">To: {{ si['target_role'] }}</span>
                         <p style="margin:0.25rem 0 0 0;font-size:0.85rem;">{{ si['instructions'] }}</p>
                     </div>
                     {% endfor %}

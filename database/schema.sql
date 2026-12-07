@@ -435,6 +435,16 @@ CREATE TABLE IF NOT EXISTS reports_issues (
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         );
 
+CREATE TABLE IF NOT EXISTS authority_club_assignments (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            admin_id INTEGER NOT NULL REFERENCES admins(id) ON DELETE CASCADE,
+            club_id INTEGER NOT NULL REFERENCES clubs(id) ON DELETE CASCADE,
+            role TEXT NOT NULL,
+            is_primary INTEGER DEFAULT 0,
+            assigned_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(admin_id, club_id, role)
+        );
+
 CREATE TABLE IF NOT EXISTS secretary_club_assignments (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             secretary_id INTEGER NOT NULL REFERENCES admins(id),

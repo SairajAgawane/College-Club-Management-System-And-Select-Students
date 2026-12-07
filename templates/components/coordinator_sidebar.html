@@ -6,7 +6,7 @@
         </div>
         <div style="overflow: hidden;">
             <h2 style="font-size: 0.96rem; font-weight: 800; color: #FFFFFF; margin: 0;">COORDINATOR</h2>
-            <p style="font-size: 0.74rem; color: #06B6D4; margin: 0; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ club['name'] if club else 'Assigned Club' }}</p>
+            <p style="font-size: 0.72rem; color: #06B6D4; margin: 0; font-weight: 700; line-height: 1.25;">{{ club_scope_label if club_scope_label is defined and club_scope_label else (club['name'] if club else 'Assigned Clubs') }}</p>
         </div>
     </div>
 
