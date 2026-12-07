@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Requirement Approval - Faculty Admin - VIT Club Hub</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261207_v2">
+    <style>
+        .fa-table { width: 100%; border-collapse: separate; border-spacing: 0; }
+        .fa-table th { background: #F8FAFC; color: #475569; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; padding: 0.8rem 1rem; border-bottom: 1px solid #E2E8F0; text-align: left; }
+        .fa-table td { padding: 0.85rem 1rem; border-bottom: 1px solid #F1F5F9; font-size: 0.84rem; vertical-align: middle; }
+    </style>
+</head>
+<body style="margin: 0; background-color: #F8FAFC; color: #1E293B; font-family: 'Plus Jakarta Sans', sans-serif;">
+    <div style="display: flex; min-height: 100vh;">
+        {% include 'components/faculty_sidebar.html' %}
+        <main style="flex: 1; min-width: 0; overflow-y: auto;">
+            {% set page_breadcrumb = 'Requirement Approval' %}
+            {% set page_title = 'Centralized Requirement Approval' %}
+            {% set page_subtitle = 'Review and approve requirements forwarded by Club Presidents and monitor all active club requirements.' %}
+            {% include 'components/faculty_topbar.html' %}
+
+            <div style="padding: 2rem;">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                  {% if messages %}{% for category, message in messages %}
+                    <div style="padding: 1rem 1.25rem; border-radius: 12px; margin-bottom: 1.25rem; font-weight: 600; background: #DCFCE7; color: #15803D; border: 1px solid #BBF7D0;">{{ message }}</div>
+                  {% endfor %}{% endif %}
+                {% endwith %}
+
+                <!-- Pending Approvals -->
+                <div style="background: #FFF; border: 1px solid #E2E8F0; border-radius: 16px; padding: 1.4rem; margin-bottom: 1.75rem;">
+                    <h3 style="margin: 0 0 1rem 0; font-size: 1.05rem; font-weight: 800; color: #0F172A;">Requirements Pending Faculty Admin Approval ({{ pending_reqs|length }})</h3>
+                    {% for r in pending_reqs %}
+                    <div style="border: 1px solid #FDE68A; background: #FFFBEB; border-radius: 12px; padding: 1.1rem; margin-bottom: 0.85rem;">
+                        <div style="display:flex;justify-content:space-between;align-items:start;flex-wrap:wrap;gap:0.75rem;">
+                            <div>
+                                <span style="background:#EFF6FF;color:#1D4ED8;padding:0.2rem 0.6rem;border-radius:999px;font-size:0.72rem;font-weight:800;">{{ r['position_type'] }}</span>
+                                <strong style="font-size:1.02rem;margin-left:0.4rem;">{{ r['club_name'] }} — {{ r['title'] }}</strong>
+                                <div style="font-size:0.8rem;color:#475569;margin-top:0.25rem;">Submitted by: <strong>{{ r['creator_name'] }}</strong> ({{ r['published_by_role'] or 'Club Leadership' }}) &bull; Needed: {{ r['members_required'] or r['vacancies'] }} &bull; Deadline: {{ r['deadline'] or 'Open' }}</div>
+                                <p style="margin:0.35rem 0 0 0;font-size:0.83rem;color:#334155;">{{ r['responsibilities'] or '' }}</p>
+                            </div>
+                            <form method="POST" action="{{ url_for('admin_review_requirement', pos_id=r['id']) }}" style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <input type="text" name="review_notes" placeholder="Approval note..." style="padding:0.45rem 0.7rem;border:1px solid #CBD5E1;border-radius:8px;font-size:0.8rem;">
+                                <button type="submit" name="decision" value="Approve" style="background:#059669;color:#FFF;border:none;padding:0.5rem 0.95rem;border-radius:8px;font-weight:700;cursor:pointer;">Approve &amp; Publish</button>
+                                <button type="submit" name="decision" value="Reject" style="background:#DC2626;color:#FFF;border:none;padding:0.5rem 0.9rem;border-radius:8px;font-weight:700;cursor:pointer;">Reject</button>
+                            </form>
+                        </div>
+                    </div>
+                    {% else %}
+                    <p style="color:#64748B;margin:0;">No requirements pending Faculty Admin approval right now.</p>
+                    {% endfor %}
+                </div>
+
+                <!-- All Requirements Overview -->
+                <div style="background: #FFF; border: 1px solid #E2E8F0; border-radius: 16px; overflow: hidden;">
+                    <div style="padding: 1rem 1.35rem; border-bottom: 1px solid #E2E8F0; font-weight: 800;">All Club Requirements Registry ({{ all_reqs|length }})</div>
+                    <div style="overflow-x: auto;">
+                        <table class="fa-table">
+                            <thead><tr><th>Club</th><th>Title &amp; Position</th><th>Created By</th><th>Vacancies</th><th>Applied / Accepted</th><th>Approval</th><th>Status</th></tr></thead>
+                            <tbody>
+                                {% for r in all_reqs %}
+                                <tr>
+                                    <td style="font-weight:700;">{{ r['club_name'] }}</td>
+                                    <td><strong>{{ r['title'] }}</strong><br><small style="color:#2563EB;font-weight:700;">{{ r['position_type'] or 'Volunteer' }}</small></td>
+                                    <td>{{ r['creator_name'] }}</td>
+                                    <td>{{ r['members_required'] or r['vacancies'] }}</td>
+                                    <td>{{ r['applied_count'] }} / <strong style="color:#059669;">{{ r['accepted_count'] }}</strong></td>
+                                    <td><span style="background:{{ '#DCFCE7' if r['approval_status']=='Approved' else ('#FEE2E2' if r['approval_status']=='Rejected' else '#FEF3C7') }};color:{{ '#166534' if r['approval_status']=='Approved' else ('#991B1B' if r['approval_status']=='Rejected' else '#92400E') }};padding:0.2rem 0.6rem;border-radius:999px;font-size:0.72rem;font-weight:700;">{{ r['approval_status'] or 'Approved' }}</span></td>
+                                    <td>{{ r['status'] }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+</body>
+</html>

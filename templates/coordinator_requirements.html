@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Volunteer Requirements Management - {{ club['name'] }}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261207_v2">
+    <style>
+        .fg { display: flex; flex-direction: column; gap: 0.32rem; margin-bottom: 0.85rem; }
+        .fg label { font-size: 0.78rem; font-weight: 700; color: #334155; }
+        .fg input, .fg select, .fg textarea { padding: 0.62rem 0.85rem; border: 1px solid #CBD5E1; border-radius: 10px; font-family: inherit; background: #FFF; }
+    </style>
+</head>
+<body style="margin: 0; background-color: #F8FAFC; color: #1E293B; font-family: 'Plus Jakarta Sans', sans-serif;">
+    <div class="vit-dashboard-layout">
+        {% include 'components/coordinator_sidebar.html' %}
+
+        <main class="vit-main-content">
+            <header class="vit-topbar" style="background: #FFFFFF; border-bottom: 1px solid #E2E8F0; padding: 1.25rem 2rem;">
+                <h2 style="font-size: 1.35rem; font-weight: 800; margin: 0;">Volunteer Requirements &amp; Secretary Requests</h2>
+                <span style="font-size: 0.84rem; color: #64748B;">Publish volunteer openings to Student Dashboard, track live application counts, edit/delete your requirements, or submit requests to Secretary.</span>
+            </header>
+
+            <div class="vit-dashboard-body" style="padding: 2rem;">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}{% for category, message in messages %}
+                        <div style="margin-bottom: 1.25rem; border-radius: 12px; padding: 0.9rem 1.2rem; font-weight: 600; background: #EFF6FF; color: #1E40AF; border: 1px solid #BFDBFE;">{{ message }}</div>
+                    {% endfor %}{% endif %}
+                {% endwith %}
+
+                <!-- Dual Forms: Create Volunteer Requirement + Submit Requirement to Secretary -->
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 1.5rem; margin-bottom: 1.75rem;">
+                    <div style="background: #FFF; border: 1px solid #E2E8F0; border-radius: 18px; padding: 1.5rem;">
+                        <h3 style="margin: 0 0 1rem 0; font-size: 1.05rem; font-weight: 800; color: #1D4ED8;"><i class="fa-solid fa-bullhorn"></i> Publish Volunteer Requirement</h3>
+                        <form method="POST" action="{{ url_for('coordinator_requirements') }}">
+                            <input type="hidden" name="req_mode" value="volunteer">
+                            <div class="fg"><label>Assigned Club</label><input type="text" value="{{ club['name'] }}" readonly style="background:#F1F5F9;"></div>
+                            <div style="display: grid; grid-template-columns: 1.4fr 1fr; gap: 0.75rem;">
+                                <div class="fg"><label>Role / Title *</label><input type="text" name="title" required placeholder="e.g. Technical Volunteer"></div>
+                                <div class="fg"><label>Volunteers Needed *</label><input type="number" name="members_required" value="10" min="1" required></div>
+                            </div>
+                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+                                <div class="fg"><label>Required Skills</label><input type="text" name="skills_required" placeholder="Python, Design, Teamwork"></div>
+                                <div class="fg"><label>Deadline</label><input type="date" name="deadline"></div>
+                            </div>
+                            <div class="fg"><label>Eligibility Criteria</label><input type="text" name="eligibility" value="Open to all eligible VIT students"></div>
+                            <div class="fg"><label>Responsibilities *</label><textarea name="responsibilities" rows="2" required placeholder="Manage registrations, stage setup, participant support..."></textarea></div>
+                            <button type="submit" style="background: #2563EB; color: #FFF; border: none; padding: 0.72rem 1.4rem; border-radius: 10px; font-weight: 800; cursor: pointer;">Publish to Students</button>
+                        </form>
+                    </div>
+
+                    <div style="background: #FFF; border: 1px solid #E2E8F0; border-radius: 18px; padding: 1.5rem;">
+                        <h3 style="margin: 0 0 1rem 0; font-size: 1.05rem; font-weight: 800; color: #059669;"><i class="fa-solid fa-paper-plane"></i> Submit Requirement Request to Secretary</h3>
+                        <form method="POST" action="{{ url_for('coordinator_requirements') }}">
+                            <input type="hidden" name="req_mode" value="to_secretary">
+                            <div style="display: grid; grid-template-columns: 1.2fr 1fr; gap: 0.75rem;">
+                                <div class="fg">
+                                    <label>Position Needed *</label>
+                                    <select name="position_type" required>
+                                        <option value="Coordinator">Additional Coordinator</option>
+                                        <option value="Volunteer">Event Volunteer Batch</option>
+                                    </select>
+                                </div>
+                                <div class="fg"><label>Members Needed *</label><input type="number" name="members_required" value="5" min="1" required></div>
+                            </div>
+                            <div style="display: grid; grid-template-columns: 1.4fr 1fr; gap: 0.75rem;">
+                                <div class="fg"><label>Requirement Title *</label><input type="text" name="title" required placeholder="e.g. Need Technical Volunteers / Co-Coordinators"></div>
+                                <div class="fg"><label>Target Deadline</label><input type="date" name="deadline"></div>
+                            </div>
+                            <div class="fg"><label>Required Skills</label><input type="text" name="skills_required" placeholder="Leadership, Event Ops, Logistics"></div>
+                            <div class="fg"><label>Justification / Responsibilities for Secretary *</label><textarea name="responsibilities" rows="2" required placeholder="Explain why your team needs these members..."></textarea></div>
+                            <button type="submit" style="background: #059669; color: #FFF; border: none; padding: 0.72rem 1.4rem; border-radius: 10px; font-weight: 800; cursor: pointer;">Forward to Secretary</button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Requirements Application Tracking List -->
+                <div style="background: #FFF; border: 1px solid #E2E8F0; border-radius: 18px; padding: 1.5rem;">
+                    <h3 style="margin: 0 0 1rem 0; font-size: 1.08rem; font-weight: 800;">Club Requirements &amp; Live Application Counts ({{ requirements|length }})</h3>
+                    {% for r in requirements %}
+                    {% set rem_vac = r['total_vacancies'] - (r['accepted_count'] or 0) %}
+                    <div style="border: 1px solid #E2E8F0; border-radius: 14px; padding: 1.15rem; margin-bottom: 1rem; background: #F8FAFC;">
+                        <div style="display: flex; justify-content: space-between; align-items: start; flex-wrap: wrap; gap: 0.75rem;">
+                            <div>
+                                <div style="display:flex;gap:0.45rem;align-items:center;flex-wrap:wrap;margin-bottom:0.25rem;">
+                                    <span style="background:#EFF6FF;color:#1D4ED8;padding:0.2rem 0.65rem;border-radius:999px;font-size:0.72rem;font-weight:800;">{{ r['position_type'] or 'Volunteer' }}</span>
+                                    <span style="background:{{ '#DCFCE7' if r['approval_status']=='Approved' else ('#FEE2E2' if r['approval_status']=='Rejected' else '#FEF3C7') }};color:{{ '#166534' if r['approval_status']=='Approved' else ('#991B1B' if r['approval_status']=='Rejected' else '#92400E') }};padding:0.2rem 0.65rem;border-radius:999px;font-size:0.72rem;font-weight:800;">{{ r['approval_status'] or 'Approved' }} &bull; {{ r['status'] }}</span>
+                                </div>
+                                <strong style="font-size: 1.02rem; color: #0F172A;">{{ r['title'] }}</strong>
+                                <div style="font-size: 0.78rem; color: #475569;">Created by: <strong>{{ r['creator_name'] }}</strong> &bull; Deadline: {{ r['deadline'] or 'Open' }}</div>
+                                <p style="margin: 0.4rem 0; font-size: 0.83rem; color: #334155;">{{ r['responsibilities'] or '' }}</p>
+                            </div>
+                            <div style="display: flex; gap: 0.45rem; flex-wrap: wrap; text-align: center; font-size: 0.74rem;">
+                                <div style="background:#FFF;border:1px solid #E2E8F0;border-radius:8px;padding:0.4rem 0.6rem;"><strong>{{ r['total_vacancies'] }}</strong><br>Vacancies</div>
+                                <div style="background:#FFF;border:1px solid #E2E8F0;border-radius:8px;padding:0.4rem 0.6rem;"><strong>{{ r['applied_count'] }}</strong><br>Applied</div>
+                                <div style="background:#DCFCE7;border:1px solid #BBF7D0;border-radius:8px;padding:0.4rem 0.6rem;"><strong>{{ r['accepted_count'] }}</strong><br>Accepted</div>
+                                <div style="background:#FEE2E2;border:1px solid #FECACA;border-radius:8px;padding:0.4rem 0.6rem;"><strong>{{ r['rejected_count'] }}</strong><br>Rejected</div>
+                                <div style="background:#FEF3C7;border:1px solid #FDE68A;border-radius:8px;padding:0.4rem 0.6rem;"><strong>{{ r['pending_count'] }}</strong><br>Pending</div>
+                                <div style="background:#EFF6FF;border:1px solid #BFDBFE;border-radius:8px;padding:0.4rem 0.6rem;"><strong>{{ rem_vac if rem_vac > 0 else 0 }}</strong><br>Remaining</div>
+                            </div>
+                        </div>
+
+                        {% if r['coordinator_id'] == admin['id'] or r['published_by_admin_id'] == admin['id'] %}
+                        <div style="display: flex; gap: 0.5rem; margin-top: 0.75rem; flex-wrap: wrap;">
+                            <button type="button" onclick="var el=document.getElementById('editreq_{{ r['id'] }}'); el.style.display=el.style.display==='none'?'block':'none';" style="background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE;padding:0.38rem 0.8rem;border-radius:8px;font-size:0.78rem;font-weight:700;cursor:pointer;">Edit</button>
+                            <form method="POST" action="{{ url_for('coordinator_delete_requirement', pos_id=r['id']) }}" onsubmit="return confirm('Delete this requirement?');" style="display:inline;">
+                                <button type="submit" style="background:#FEE2E2;color:#991B1B;border:1px solid #FECACA;padding:0.38rem 0.8rem;border-radius:8px;font-size:0.78rem;font-weight:700;cursor:pointer;">Delete</button>
+                            </form>
+                        </div>
+                        <form id="editreq_{{ r['id'] }}" method="POST" action="{{ url_for('coordinator_edit_requirement', pos_id=r['id']) }}" style="display:none;margin-top:0.85rem;padding-top:0.85rem;border-top:1px dashed #CBD5E1;">
+                            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:0.65rem;">
+                                <div class="fg"><label>Title</label><input type="text" name="title" value="{{ r['title'] }}" required></div>
+                                <div class="fg"><label>Vacancies</label><input type="number" name="members_required" value="{{ r['total_vacancies'] }}" min="1" required></div>
+                                <div class="fg"><label>Deadline</label><input type="date" name="deadline" value="{{ r['deadline'] or '' }}"></div>
+                                <div class="fg"><label>Skills</label><input type="text" name="skills_required" value="{{ r['skills_required'] or '' }}"></div>
+                            </div>
+                            <div class="fg"><label>Responsibilities</label><textarea name="responsibilities" rows="2">{{ r['responsibilities'] or '' }}</textarea></div>
+                            <button type="submit" style="background:#2563EB;color:#FFF;border:none;padding:0.45rem 1rem;border-radius:8px;font-size:0.78rem;font-weight:700;cursor:pointer;">Save Changes</button>
+                        </form>
+                        {% endif %}
+                    </div>
+                    {% else %}<p style="color:#64748B;margin:0;">No requirements created yet.</p>{% endfor %}
+                </div>
+            </div>
+        </main>
+    </div>
+</body>
+</html>

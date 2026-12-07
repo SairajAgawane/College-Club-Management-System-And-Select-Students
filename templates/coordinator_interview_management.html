@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interview Management - {{ club['name'] }} - VIT Club Hub</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261207_v2">
+    <style>
+        .fg { display: flex; flex-direction: column; gap: 0.35rem; margin-bottom: 0.85rem; }
+        .fg label { font-size: 0.78rem; font-weight: 700; color: #334155; }
+        .fg input, .fg select { padding: 0.62rem 0.85rem; border: 1px solid #CBD5E1; border-radius: 10px; font-family: inherit; background: #FFF; }
+    </style>
+</head>
+<body style="margin: 0; background-color: #F8FAFC; color: #1E293B; font-family: 'Plus Jakarta Sans', sans-serif;">
+    <div class="vit-dashboard-layout">
+        {% include 'components/coordinator_sidebar.html' %}
+
+        <main class="vit-main-content">
+            <header class="vit-topbar" style="background: #FFFFFF; border-bottom: 1px solid #E2E8F0; padding: 1.25rem 2rem;">
+                <h2 style="font-size: 1.35rem; font-weight: 800; margin: 0;">Interview Management — {{ club['name'] }}</h2>
+                <span style="font-size: 0.84rem; color: #64748B;">Schedule Online (Google Meet link) or Offline interviews and update student decisions.</span>
+            </header>
+
+            <div class="vit-dashboard-body" style="padding: 2rem;">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}{% for category, message in messages %}
+                        <div style="margin-bottom: 1.25rem; border-radius: 12px; padding: 0.9rem 1.2rem; font-weight: 600; background: #EFF6FF; color: #1E40AF; border: 1px solid #BFDBFE;">{{ message }}</div>
+                    {% endfor %}{% endif %}
+                {% endwith %}
+
+                <!-- Schedule Interview Form -->
+                <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 18px; padding: 1.5rem; margin-bottom: 1.75rem;">
+                    <h3 style="margin: 0 0 1rem 0; font-size: 1.08rem; font-weight: 800;">Schedule Student Interview</h3>
+                    <form method="POST" action="{{ url_for('coordinator_interview_management') }}">
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 1rem;">
+                            <div class="fg">
+                                <label>Student Applicant *</label>
+                                <select name="application_id" required>
+                                    <option value="">Select Applicant</option>
+                                    {% for c in candidates %}
+                                    <option value="{{ c['id'] }}">{{ c['student_name'] }} ({{ c['prn_number'] }}) — {{ c['status'] }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="fg"><label>Club Name</label><input type="text" value="{{ club['name'] }}" readonly style="background:#F1F5F9;"></div>
+                            <div class="fg"><label>Interview Date *</label><input type="date" name="interview_date" required></div>
+                            <div class="fg"><label>Interview Time *</label><input type="text" name="interview_time" required placeholder="e.g. 05:00 PM"></div>
+                            <div class="fg">
+                                <label>Interview Mode *</label>
+                                <select name="interview_mode" required>
+                                    <option value="Online">Online</option>
+                                    <option value="Offline">Offline</option>
+                                </select>
+                            </div>
+                            <div class="fg"><label>Interview Meeting Link (Online)</label><input type="text" name="meeting_link" placeholder="https://meet.google.com/..."></div>
+                            <div class="fg"><label>Location (Offline)</label><input type="text" name="interview_venue" placeholder="Room / Seminar Hall"></div>
+                            <div class="fg"><label>Interview Instructions</label><input type="text" name="interview_instructions" placeholder="Carry college ID / portfolio"></div>
+                        </div>
+                        <button type="submit" style="background: #2563EB; color: #FFF; border: none; padding: 0.72rem 1.45rem; border-radius: 10px; font-weight: 800; cursor: pointer;">Save &amp; Notify Student</button>
+                    </form>
+                </div>
+
+                <!-- Scheduled Interviews Table -->
+                <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 18px; padding: 1.5rem; overflow-x: auto;">
+                    <h3 style="margin: 0 0 1rem 0; font-size: 1.08rem; font-weight: 800;">Scheduled Interviews ({{ scheduled|length }})</h3>
+                    {% if scheduled %}
+                    <table style="width: 100%; border-collapse: collapse; font-size: 0.86rem;">
+                        <thead>
+                            <tr style="border-bottom: 2px solid #E2E8F0; text-align: left; color: #64748B; font-size: 0.74rem; text-transform: uppercase;">
+                                <th style="padding: 0.7rem;">Student</th>
+                                <th style="padding: 0.7rem;">Date &amp; Time</th>
+                                <th style="padding: 0.7rem;">Mode &amp; Link/Venue</th>
+                                <th style="padding: 0.7rem;">Status</th>
+                                <th style="padding: 0.7rem;">Quick Decision</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for sc in scheduled %}
+                            <tr style="border-bottom: 1px solid #F1F5F9;">
+                                <td style="padding: 0.85rem 0.7rem;"><strong>{{ sc['student_name'] }}</strong><br><small style="color:#64748B;">{{ sc['prn_number'] }} &bull; {{ sc['position_title'] }}</small></td>
+                                <td style="padding: 0.85rem 0.7rem;">{{ sc['interview_date'] }}<br><small>{{ sc['interview_start_time'] }}</small></td>
+                                <td style="padding: 0.85rem 0.7rem;">
+                                    <strong>{{ sc['interview_mode'] or 'Online' }}</strong><br>
+                                    {% if sc['meeting_link'] %}<a href="{{ sc['meeting_link'] }}" target="_blank" style="color:#2563EB;font-weight:700;">Meeting Link</a>{% else %}{{ sc['interview_venue'] }}{% endif %}
+                                </td>
+                                <td style="padding: 0.85rem 0.7rem;"><span style="background:#EFF6FF;color:#1D4ED8;padding:0.25rem 0.65rem;border-radius:999px;font-size:0.74rem;font-weight:700;">{{ sc['status'] }}</span></td>
+                                <td style="padding: 0.85rem 0.7rem;">
+                                    <form method="POST" action="{{ url_for('coordinator_application_action', app_id=sc['id']) }}" style="display: flex; gap: 0.4rem; flex-wrap: wrap;">
+                                        <input type="hidden" name="next" value="interviews">
+                                        <button type="submit" name="action" value="complete_interview" style="background:#F1F5F9;color:#0F172A;border:1px solid #CBD5E1;padding:0.35rem 0.65rem;border-radius:6px;font-size:0.75rem;font-weight:700;cursor:pointer;">Completed</button>
+                                        <button type="submit" name="action" value="select" onclick="return confirm('Select student?');" style="background:#16A34A;color:#FFF;border:none;padding:0.35rem 0.65rem;border-radius:6px;font-size:0.75rem;font-weight:700;cursor:pointer;">Select</button>
+                                        <button type="submit" name="action" value="reject" onclick="return confirm('Reject student?');" style="background:#DC2626;color:#FFF;border:none;padding:0.35rem 0.65rem;border-radius:6px;font-size:0.75rem;font-weight:700;cursor:pointer;">Reject</button>
+                                    </form>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                    {% else %}
+                    <p style="color: #64748B; margin: 0;">No interviews scheduled yet.</p>
+                    {% endif %}
+                </div>
+            </div>
+        </main>
+    </div>
+</body>
+</html>

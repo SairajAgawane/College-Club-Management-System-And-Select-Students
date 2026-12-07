@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Club President Approval &amp; Appointment Center - Faculty Admin</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261207_v2">
+    <style>
+        .fa-table { width: 100%; border-collapse: separate; border-spacing: 0; }
+        .fa-table th { background: #F8FAFC; color: #475569; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; padding: 0.8rem 1rem; border-bottom: 1px solid #E2E8F0; text-align: left; }
+        .fa-table td { padding: 0.85rem 1rem; border-bottom: 1px solid #F1F5F9; font-size: 0.84rem; vertical-align: middle; }
+    </style>
+</head>
+<body style="margin: 0; background-color: #F8FAFC; color: #1E293B; font-family: 'Plus Jakarta Sans', sans-serif;">
+    <div style="display: flex; min-height: 100vh;">
+        {% include 'components/faculty_sidebar.html' %}
+        <main style="flex: 1; min-width: 0; overflow-y: auto;">
+            {% set page_breadcrumb = 'Club Presidents' %}
+            {% set page_title = 'Club President Approval & Appointment Center' %}
+            {% set page_subtitle = 'Review Fourth Year student applications for Club President role and manage appointed Presidents across all clubs.' %}
+            {% include 'components/faculty_topbar.html' %}
+
+            <div style="padding: 2rem;">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                  {% if messages %}{% for category, message in messages %}
+                    <div style="padding: 1rem 1.25rem; border-radius: 12px; margin-bottom: 1.25rem; font-weight: 600;
+                      {% if category == 'success' %}background:#DCFCE7;color:#15803D;border:1px solid #BBF7D0;
+                      {% elif category == 'warning' %}background:#FEF3C7;color:#B45309;border:1px solid #FDE68A;
+                      {% elif category == 'danger' %}background:#FEE2E2;color:#B91C1C;border:1px solid #FECACA;
+                      {% else %}background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE;{% endif %}">{{ message }}</div>
+                  {% endfor %}{% endif %}
+                {% endwith %}
+
+                <!-- 4TH YEAR STUDENT PRESIDENT APPLICATIONS (NEW WORKFLOW) -->
+                <div style="background: #FFF; border: 1px solid #E2E8F0; border-radius: 16px; overflow: hidden; margin-bottom: 1.75rem;">
+                    <div style="padding: 1.15rem 1.35rem; border-bottom: 1px solid #E2E8F0; display: flex; justify-content: space-between; align-items: center;">
+                        <h3 style="margin:0;font-weight:800;font-size:1rem;color:#0F172A;"><i class="fa-solid fa-crown" style="color:#D97706;"></i> Fourth Year Student Applications for Club President Role</h3>
+                        <span style="background:#EFF6FF;color:#1D4ED8;padding:0.25rem 0.65rem;border-radius:9999px;font-size:0.75rem;font-weight:700;">{{ fourth_year_apps|length }} Total</span>
+                    </div>
+                    <div style="overflow-x: auto;">
+                        <table class="fa-table">
+                            <thead>
+                                <tr>
+                                    <th>Applicant (Fourth Year)</th>
+                                    <th>Club Applied For</th>
+                                    <th>Skills &amp; Statement</th>
+                                    <th>Resume</th>
+                                    <th>Status</th>
+                                    <th>Faculty Decision</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for app in fourth_year_apps %}
+                                <tr>
+                                    <td>
+                                        <strong>{{ app.student_name }}</strong><br>
+                                        <small style="color:#64748B;">{{ app.roll_no }} &bull; {{ app.student_dept }} ({{ app.student_year }})<br>{{ app.student_email }}</small>
+                                    </td>
+                                    <td style="font-weight:700;">{{ app.club_name }}</td>
+                                    <td style="max-width:260px;font-size:0.78rem;">
+                                        <div><strong>Skills:</strong> {{ app.skills or '-' }}</div>
+                                        <div style="color:#475569;margin-top:0.2rem;">{{ app.why_join_club or '-' }}</div>
+                                    </td>
+                                    <td>
+                                        {% if app.resume_path %}
+                                        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                                            <a href="{{ url_for('view_application_resume', app_id=app.id) }}" target="_blank" class="ds-btn ds-btn-outline" style="padding:4px 9px;font-size:0.74rem;">Preview</a>
+                                            <a href="{{ url_for('view_application_resume', app_id=app.id, download=1) }}" class="ds-btn ds-btn-primary" style="padding:4px 9px;font-size:0.74rem;">Download</a>
+                                        </div>
+                                        {% else %}-{% endif %}
+                                    </td>
+                                    <td>
+                                        <span style="background:{{ '#DCFCE7' if app.status in ['Accepted','Selected'] else ('#FEE2E2' if app.status=='Rejected' else '#FEF3C7') }};color:{{ '#15803D' if app.status in ['Accepted','Selected'] else ('#B91C1C' if app.status=='Rejected' else '#B45309') }};padding:0.22rem 0.65rem;border-radius:9999px;font-size:0.72rem;font-weight:700;">{{ app.status }}</span>
+                                    </td>
+                                    <td>
+                                        {% if app.status not in ['Accepted', 'Selected', 'Rejected'] %}
+                                        <form method="POST" action="{{ url_for('admin_president_application_decision', app_id=app.id) }}" style="display:flex;gap:0.35rem;flex-wrap:wrap;align-items:center;">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                            <input type="text" name="remarks" placeholder="Optional remarks..." style="padding:0.35rem 0.55rem;border:1px solid #CBD5E1;border-radius:6px;font-size:0.75rem;width:140px;">
+                                            <button type="submit" name="decision" value="Accept" style="background:#059669;color:#FFF;border:none;padding:0.38rem 0.75rem;border-radius:6px;font-size:0.75rem;font-weight:700;cursor:pointer;">Accept</button>
+                                            <button type="submit" name="decision" value="Reject" style="background:#DC2626;color:#FFF;border:none;padding:0.38rem 0.7rem;border-radius:6px;font-size:0.75rem;font-weight:700;cursor:pointer;">Reject</button>
+                                        </form>
+                                        {% else %}
+                                        <small style="color:#64748B;">Decision recorded ({{ app.status }})</small>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% else %}
+                                <tr><td colspan="6" style="text-align:center;padding:1.5rem;color:#94A3B8;">No Fourth Year Club President applications submitted yet.</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- DIRECT PRESIDENT APPOINTMENT FORM -->
+                <div style="background: #FFF; border: 1px solid #E2E8F0; border-radius: 16px; padding: 1.5rem; margin-bottom: 1.75rem;">
+                    <h3 style="margin:0 0 1rem 0;font-weight:800;color:#0F172A;"><i class="fa-solid fa-user-tie" style="color:#1D4ED8;"></i> Direct Club President Appointment</h3>
+                    <form method="POST" action="{{ url_for('appoint_president') }}" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0.9rem;align-items:end;">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <div>
+                            <label style="display:block;font-size:0.76rem;font-weight:700;margin-bottom:0.3rem;">Select Club *</label>
+                            <select name="club_id" required style="width:100%;padding:0.65rem;border-radius:10px;border:1px solid #CBD5E1;">
+                                {% for c in clubs %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div>
+                            <label style="display:block;font-size:0.76rem;font-weight:700;margin-bottom:0.3rem;">Select Student *</label>
+                            <select name="student_id" required style="width:100%;padding:0.65rem;border-radius:10px;border:1px solid #CBD5E1;">
+                                {% for s in candidates %}<option value="{{ s.id }}">{{ s.name }} ({{ s.roll_no }} - {{ s.year or s.department }})</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div>
+                            <label style="display:block;font-size:0.76rem;font-weight:700;margin-bottom:0.3rem;">President Username *</label>
+                            <input type="text" name="username" placeholder="e.g. president_club3" required style="width:100%;box-sizing:border-box;padding:0.65rem;border-radius:10px;border:1px solid #CBD5E1;">
+                        </div>
+                        <div>
+                            <label style="display:block;font-size:0.76rem;font-weight:700;margin-bottom:0.3rem;">Password *</label>
+                            <input type="password" name="password" placeholder="Assign password" required style="width:100%;box-sizing:border-box;padding:0.65rem;border-radius:10px;border:1px solid #CBD5E1;">
+                        </div>
+                        <div>
+                            <label style="display:block;font-size:0.76rem;font-weight:700;margin-bottom:0.3rem;">Academic Year / Duration</label>
+                            <input type="text" name="academic_year" value="2026-2027" style="width:100%;box-sizing:border-box;padding:0.65rem;border-radius:10px;border:1px solid #CBD5E1;">
+                        </div>
+                        <div>
+                            <label style="display:block;font-size:0.76rem;font-weight:700;margin-bottom:0.3rem;">Appointment Notes</label>
+                            <input type="text" name="notes" placeholder="Directives / Term note" style="width:100%;box-sizing:border-box;padding:0.65rem;border-radius:10px;border:1px solid #CBD5E1;">
+                        </div>
+                        <div>
+                            <button type="submit" style="width:100%;background:#1D4ED8;color:#FFF;border:none;padding:0.7rem;border-radius:10px;font-weight:700;cursor:pointer;">Confirm Appointment</button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- LEGACY PRESIDENT CANDIDACY APPLICATIONS (PRESERVED IF ANY) -->
+                {% if president_apps %}
+                <div style="background: #FFF; border: 1px solid #E2E8F0; border-radius: 16px; overflow: hidden; margin-bottom: 1.75rem;">
+                    <div style="padding: 1.15rem 1.35rem; border-bottom: 1px solid #E2E8F0; font-weight: 800;">Legacy President Candidacy Applications</div>
+                    <div style="overflow-x: auto;">
+                        <table class="fa-table">
+                            <thead><tr><th>Candidate</th><th>Club</th><th>Vision</th><th>Schedule Interview</th><th>Appoint</th></tr></thead>
+                            <tbody>
+                                {% for cand in president_apps %}
+                                <tr>
+                                    <td><strong>{{ cand.candidate_name }}</strong><br><small style="color:#64748B;">{{ cand.candidate_prn }} &bull; {{ cand.candidate_email }}</small></td>
+                                    <td style="font-weight:700;">{{ cand.club_name }}</td>
+                                    <td style="max-width:220px;font-size:0.78rem;">{{ (cand.vision_statement or '')[:80] }}</td>
+                                    <td>
+                                        <form method="POST" action="{{ url_for('faculty_schedule_president_interview', app_id=cand.id) }}" style="display:flex;gap:0.3rem;flex-wrap:wrap;">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                            <input type="date" name="interview_date" value="{{ cand.interview_date or '' }}" required style="padding:0.3rem;border:1px solid #CBD5E1;border-radius:6px;font-size:0.74rem;">
+                                            <input type="text" name="interview_time" value="{{ cand.interview_time or '11:00 AM' }}" required style="width:80px;padding:0.3rem;border:1px solid #CBD5E1;border-radius:6px;font-size:0.74rem;">
+                                            <input type="text" name="interview_venue" value="{{ cand.interview_venue or 'Dean Office' }}" required style="width:110px;padding:0.3rem;border:1px solid #CBD5E1;border-radius:6px;font-size:0.74rem;">
+                                            <button type="submit" style="background:#2563EB;color:#FFF;border:none;padding:0.3rem 0.6rem;border-radius:6px;font-size:0.74rem;font-weight:700;cursor:pointer;">Save</button>
+                                        </form>
+                                    </td>
+                                    <td>
+                                        <form method="POST" action="{{ url_for('faculty_appoint_candidate_as_president', app_id=cand.id) }}">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                            <button type="submit" style="background:#059669;color:#FFF;border:none;padding:0.35rem 0.65rem;border-radius:6px;font-size:0.74rem;font-weight:700;cursor:pointer;">Appoint</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                {% endif %}
+
+                <!-- APPOINTED CLUB PRESIDENTS REGISTRY -->
+                <div style="background: #FFF; border: 1px solid #E2E8F0; border-radius: 16px; overflow: hidden;">
+                    <div style="padding: 1.15rem 1.35rem; border-bottom: 1px solid #E2E8F0; font-weight: 800;">Appointed Club Presidents Registry</div>
+                    <div style="overflow-x: auto;">
+                        <table class="fa-table">
+                            <thead><tr><th>President</th><th>Assigned Club</th><th>Username</th><th>Email</th><th>Status</th></tr></thead>
+                            <tbody>
+                                {% for p in presidents %}
+                                <tr>
+                                    <td style="font-weight:700;">{{ p.full_name }}</td>
+                                    <td>{{ p.club_name or 'Club #' + (p.assigned_club_id or '')|string }}</td>
+                                    <td><code>{{ p.username }}</code></td>
+                                    <td>{{ p.email }}</td>
+                                    <td><span style="background:{{ '#DCFCE7' if p.status=='Active' else '#F1F5F9' }};color:{{ '#15803D' if p.status=='Active' else '#64748B' }};padding:0.2rem 0.6rem;border-radius:9999px;font-size:0.72rem;font-weight:700;">{{ p.status }}</span></td>
+                                </tr>
+                                {% else %}
+                                <tr><td colspan="5" style="text-align:center;padding:1.5rem;color:#94A3B8;">No Presidents recorded.</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+</body>
+</html>

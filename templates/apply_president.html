@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Apply for Club President Candidacy - VIT Pune</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261207_v2">
+</head>
+<body style="margin: 0; background-color: #F4F7FB; color: #1E293B;">
+
+    <div class="container" style="max-width: 860px; padding-top: 3rem; padding-bottom: 4rem;">
+        <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 18px; padding: 2.5rem; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.06);">
+            <!-- Header -->
+            <div style="border-bottom: 1px solid #F1F5F9; padding-bottom: 1.5rem; margin-bottom: 1.75rem; display: flex; justify-content: space-between; align-items: flex-start;">
+                <div>
+                    <span style="font-size: 0.75rem; text-transform: uppercase; color: #1D4ED8; font-weight: 800; letter-spacing: 0.05em;">
+                        Faculty Admin &bull; President Selection Directorate
+                    </span>
+                    <h1 style="font-size: 1.85rem; font-weight: 900; color: #0F172A; margin: 0.25rem 0;">
+                        Club President Candidacy Application Form
+                    </h1>
+                    <p style="color: #64748B; margin: 0; font-size: 0.95rem;">
+                        Submit your executive vision and credentials. Shortlisted candidates will be invited for an interview by the Faculty Admin (Dean).
+                    </p>
+                </div>
+                <a href="{{ url_for('vit_dashboard') }}" class="vit-action-pill">
+                    <i class="fa-solid fa-arrow-left"></i> Dashboard
+                </a>
+            </div>
+
+            <!-- Form -->
+            <form action="{{ url_for('submit_president_candidacy') }}" method="POST" enctype="multipart/form-data">
+                <div style="background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 12px; padding: 1rem 1.25rem; margin-bottom: 1.75rem; font-size: 0.88rem; color: #1E3A8A;">
+                    <i class="fa-solid fa-crown" style="color: #1D4ED8;"></i> <strong>Presidential Appointment Terms:</strong><br>
+                    The Club President leads the entire executive body, oversees annual events, and holds the exclusive authority to appoint the Club Secretary.
+                </div>
+
+                <!-- 1. Target Club -->
+                <div style="margin-bottom: 1.5rem;">
+                    <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #0F172A; margin-bottom: 0.4rem;">
+                        1. Select Club for Presidential Candidacy (कोणत्या क्लबच्या अध्यक्षपदासाठी अर्ज करत आहात?)
+                    </label>
+                    <select name="club_id" required style="width: 100%; background: #FFF; border: 1px solid #CBD5E1; padding: 0.75rem 1rem; border-radius: 10px; font-size: 0.95rem; color: #0F172A;">
+                        {% for club in clubs %}
+                        <option value="{{ club.id }}">{{ club.name }} ({{ club.category }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <!-- 2. Candidate Personal & Academic Details -->
+                <h3 style="font-size: 1.1rem; font-weight: 800; color: #0F172A; margin-bottom: 1rem;">2. Candidate Academic Credentials</h3>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
+                    <div>
+                        <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 0.35rem;">Full Name</label>
+                        <input type="text" name="candidate_name" value="{{ student.name if student else '' }}" required placeholder="e.g. Aman Verma" style="width: 100%; background: #FFF; border: 1px solid #CBD5E1; padding: 0.65rem 1rem; border-radius: 8px; color: #0F172A;">
+                    </div>
+                    <div>
+                        <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 0.35rem;">Roll No (PRN)</label>
+                        <input type="text" name="candidate_prn" value="{{ student.roll_no if student else '' }}" required placeholder="e.g. PRN2024CS1001" style="width: 100%; background: #FFF; border: 1px solid #CBD5E1; padding: 0.65rem 1rem; border-radius: 8px; color: #0F172A;">
+                    </div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.25rem;">
+                    <div>
+                        <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 0.35rem;">College Email</label>
+                        <input type="email" name="candidate_email" value="{{ student.email if student else '' }}" required placeholder="student@vit.edu" style="width: 100%; background: #FFF; border: 1px solid #CBD5E1; padding: 0.65rem 1rem; border-radius: 8px; color: #0F172A;">
+                    </div>
+                    <div>
+                        <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 0.35rem;">Mobile Number</label>
+                        <input type="text" name="candidate_phone" value="{{ student.phone if student else '' }}" required placeholder="+91 98200 12345" style="width: 100%; background: #FFF; border: 1px solid #CBD5E1; padding: 0.65rem 1rem; border-radius: 8px; color: #0F172A;">
+                    </div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.5rem;">
+                    <div>
+                        <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 0.35rem;">Department</label>
+                        <input type="text" name="candidate_department" value="{{ student.department if student else '' }}" required placeholder="Computer Engineering" style="width: 100%; background: #FFF; border: 1px solid #CBD5E1; padding: 0.65rem 1rem; border-radius: 8px; color: #0F172A;">
+                    </div>
+                    <div>
+                        <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 0.35rem;">Academic Year</label>
+                        <input type="text" name="candidate_year" value="{{ student.year if student else 'Final Year' }}" required placeholder="Final Year / Third Year" style="width: 100%; background: #FFF; border: 1px solid #CBD5E1; padding: 0.65rem 1rem; border-radius: 8px; color: #0F172A;">
+                    </div>
+                </div>
+
+                <!-- 3. Leadership & Vision Questionnaire -->
+                <h3 style="font-size: 1.1rem; font-weight: 800; color: #0F172A; margin: 1.5rem 0 1rem 0;">3. Leadership Vision & Past Track Record</h3>
+
+                <div style="margin-bottom: 1.25rem;">
+                    <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #0F172A; margin-bottom: 0.35rem;">
+                        Vision Statement (या क्लबचे अध्यक्ष म्हणून तुमचे पुढील १ वर्षाचे व्हिजन काय आहे?)
+                    </label>
+                    <textarea name="vision_statement" rows="3" required placeholder="Outline how you will scale the club's technical/cultural reputation, foster student talent, and win national competitions..." style="width: 100%; background: #FFF; border: 1px solid #CBD5E1; padding: 0.75rem 1rem; border-radius: 10px; color: #0F172A;"></textarea>
+                </div>
+
+                <div style="margin-bottom: 1.25rem;">
+                    <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #0F172A; margin-bottom: 0.35rem;">
+                        Past Leadership / Event Management Experience (मागील नेतृत्व अनुभव)
+                    </label>
+                    <textarea name="past_leadership_experience" rows="2" placeholder="Mention past committees, hackathons, or college festival coordination you successfully led..." style="width: 100%; background: #FFF; border: 1px solid #CBD5E1; padding: 0.75rem 1rem; border-radius: 10px; color: #0F172A;"></textarea>
+                </div>
+
+                <div style="margin-bottom: 1.5rem;">
+                    <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #0F172A; margin-bottom: 0.35rem;">
+                        Proposed Flagship Initiatives & Annual Road-map (नवीन उपक्रम व योजना)
+                    </label>
+                    <textarea name="planned_club_initiatives" rows="2" placeholder="e.g. Organizing 36-hour National Hackathon, Industry Tech Talks, Weekly Bootcamps..." style="width: 100%; background: #FFF; border: 1px solid #CBD5E1; padding: 0.75rem 1rem; border-radius: 10px; color: #0F172A;"></textarea>
+                </div>
+
+                <!-- 4. Resume Upload -->
+                <h3 style="font-size: 1.1rem; font-weight: 800; color: #0F172A; margin: 1.5rem 0 1rem 0;">4. Resume Upload (रिझ्युमे अपलोड)</h3>
+                <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 12px; padding: 1.25rem; margin-bottom: 2rem;">
+                    <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 0.4rem;">
+                        Attach Executive Resume (Supported formats: PDF, DOC, DOCX):
+                    </label>
+                    <input type="file" name="resume_file" accept=".pdf,.doc,.docx" required style="display: block; font-size: 0.85rem; color: #475569;">
+                    <span style="font-size: 0.75rem; color: #94A3B8; margin-top: 0.35rem; display: block;">
+                        Your resume will be scrutinized by the Dean & Faculty Selection Committee.
+                    </span>
+                </div>
+
+                <!-- Submit Button -->
+                <div style="display: flex; justify-content: flex-end; gap: 1rem;">
+                    <a href="{{ url_for('vit_dashboard') }}" class="vit-action-pill">Cancel</a>
+                    <button type="submit" class="vit-action-pill" style="background: #1D4ED8; color: #FFF; border: none; padding: 0.85rem 2rem; font-size: 1rem; font-weight: 700;">
+                        <i class="fa-solid fa-crown"></i> Submit Candidacy for President
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</body>
+</html>

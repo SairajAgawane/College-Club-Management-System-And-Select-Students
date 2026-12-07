@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Appoint Club Coordinator - Club President Console</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261207_v2">
+    <style>
+        .cand-table { width: 100%; border-collapse: separate; border-spacing: 0; }
+        .cand-table th { background: #F8FAFC; color: #475569; font-size: 0.74rem; font-weight: 700; text-transform: uppercase; padding: 0.85rem 1rem; border-bottom: 1px solid #E2E8F0; text-align: left; }
+        .cand-table td { padding: 0.9rem 1rem; border-bottom: 1px solid #F1F5F9; font-size: 0.85rem; vertical-align: middle; }
+        .cand-table tr:hover td { background: #F8FAFC; }
+        .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.7); backdrop-filter: blur(8px); z-index: 1000; align-items: center; justify-content: center; padding: 1.5rem; }
+        .modal-card { background: #FFF; border-radius: 20px; width: 100%; max-width: 580px; max-height: 90vh; overflow-y: auto; padding: 2rem; box-shadow: 0 25px 60px rgba(0,0,0,0.3); }
+    </style>
+</head>
+<body style="margin: 0; background-color: #F8FAFC; color: #1E293B; font-family: 'Plus Jakarta Sans', sans-serif;">
+
+    <div class="vit-dashboard-layout" style="display: flex; min-height: 100vh;">
+        {% include 'components/president_sidebar.html' %}
+
+        <main class="vit-main-content" style="flex: 1; min-width: 0; overflow-y: auto;">
+            <header class="vit-topbar" style="background: #FFFFFF; border-bottom: 1px solid #E2E8F0; padding: 1.25rem 2rem; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100;">
+                <div>
+                    <h2 style="font-size: 1.35rem; font-weight: 800; margin: 0; color: #0F172A;">Appoint Club Coordinator</h2>
+                    <span style="font-size: 0.82rem; color: #64748B;">Commission single or multiple team Coordinators for {{ club.name }} recruitment and technical operations.</span>
+                </div>
+                <span style="background: #F5F3FF; color: #6D28D9; padding: 0.45rem 1rem; border-radius: 10px; font-weight: 700; font-size: 0.8rem;">
+                    {{ active_coordinators|length }} Active Coordinators
+                </span>
+            </header>
+
+            <div style="padding: 2rem;">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                  {% if messages %}
+                    {% for category, message in messages %}
+                      <div style="padding: 1rem 1.25rem; border-radius: 12px; margin-bottom: 1.5rem; font-size: 0.88rem; font-weight: 600;
+                        {% if category == 'success' %} background: #DCFCE7; color: #15803D; border: 1px solid #BBF7D0;
+                        {% elif category == 'warning' %} background: #FEF3C7; color: #B45309; border: 1px solid #FDE68A;
+                        {% else %} background: #FEE2E2; color: #B91C1C; border: 1px solid #FECACA; {% endif %}">
+                        {{ message }}
+                      </div>
+                    {% endfor %}
+                  {% endif %}
+                {% endwith %}
+
+                <!-- CURRENT ACTIVE COORDINATORS STRIP -->
+                <div style="background: #FFFFFF; border-radius: 16px; border: 1px solid #E2E8F0; padding: 1.5rem; margin-bottom: 1.5rem;">
+                    <h4 style="margin: 0 0 1rem 0; font-size: 1rem; font-weight: 800; color: #0F172A;">Currently Active Club Coordinators</h4>
+                    {% if active_coordinators %}
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1rem;">
+                        {% for ac in active_coordinators %}
+                        <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 12px; padding: 1rem;">
+                            <div style="font-weight: 800; color: #0F172A;">{{ ac.full_name.split('(')[0].strip() }}</div>
+                            <div style="font-size: 0.78rem; color: #6D28D9; font-weight: 700; margin-top: 0.2rem;">{{ ac.responsibility or 'Club Coordinator' }}</div>
+                            <div style="font-size: 0.74rem; color: #64748B; margin-top: 0.25rem;">
+                                Area: {{ ac.recruitment_area or 'All Recruitment' }} &bull; User: <code>{{ ac.username }}</code>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <p style="margin: 0; color: #94A3B8; font-size: 0.85rem;">No coordinators currently active.</p>
+                    {% endif %}
+                </div>
+
+                <!-- SEARCH & FILTER -->
+                <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 16px; padding: 1.25rem; margin-bottom: 1.5rem;">
+                    <form method="GET" action="{{ url_for('president_appoint_coordinator') }}" style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+                        <input type="text" name="q" value="{{ search_q }}" placeholder="Search student name, PRN, skills..." style="flex: 1; min-width: 220px; padding: 0.65rem 1rem; border-radius: 10px; border: 1px solid #CBD5E1; font-family: inherit;">
+                        <select name="department" style="padding: 0.65rem 1rem; border-radius: 10px; border: 1px solid #CBD5E1; font-family: inherit;">
+                            <option value="all">All Departments</option>
+                            {% for d in departments %}
+                            <option value="{{ d }}" {{ 'selected' if dept_filter == d else '' }}>{{ d }}</option>
+                            {% endfor %}
+                        </select>
+                        <button type="submit" style="background: #1D4ED8; color: #FFF; border: none; padding: 0.65rem 1.25rem; border-radius: 10px; font-weight: 700; cursor: pointer;">Search Candidates</button>
+                    </form>
+                </div>
+
+                <!-- ELIGIBLE CANDIDATES -->
+                <div style="background: #FFFFFF; border-radius: 16px; border: 1px solid #E2E8F0; overflow: hidden;">
+                    <div style="overflow-x: auto;">
+                        <table class="cand-table">
+                            <thead>
+                                <tr>
+                                    <th>Student</th>
+                                    <th>PRN / Academic</th>
+                                    <th>Membership & Resume</th>
+                                    <th>Skills & Experience</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for c in candidates %}
+                                <tr>
+                                    <td>
+                                        <div style="font-weight: 700; color: #0F172A;">{{ c.name }}</div>
+                                        <small style="color: #64748B;">{{ c.email }}</small>
+                                    </td>
+                                    <td>
+                                        <div style="font-family: monospace; font-weight: 700;">{{ c.roll_no }}</div>
+                                        <small style="color: #64748B;">{{ c.department }} ({{ c.year }})</small>
+                                    </td>
+                                    <td>
+                                        <span style="background: {{ '#DCFCE7' if c.club_status in ['Selected', 'Approved', 'Active'] else '#F1F5F9' }}; color: {{ '#15803D' if c.club_status in ['Selected', 'Approved', 'Active'] else '#475569' }}; padding: 0.2rem 0.55rem; border-radius: 9999px; font-size: 0.72rem; font-weight: 700;">
+                                            {{ c.membership_role or 'Student' }}
+                                        </span>
+                                        {% if c.resume_path %}
+                                        <div style="margin-top: 0.3rem;">
+                                            <a href="/{{ c.resume_path }}" target="_blank" style="font-size: 0.74rem; color: #1D4ED8; font-weight: 700; text-decoration: none;">
+                                                <i class="fa-solid fa-file-pdf"></i> View Resume ({{ c.resume_filename or 'PDF' }})
+                                            </a>
+                                        </div>
+                                        {% endif %}
+                                    </td>
+                                    <td style="max-width: 240px;">
+                                        <div style="font-size: 0.8rem;">{{ c.skills or 'Technical & Teamwork' }}</div>
+                                        <small style="color: #64748B;">{{ (c.experience or c.reg_experience or 'Club contributor')[:55] }}</small>
+                                    </td>
+                                    <td>
+                                        {% if c.active_leader_role %}
+                                        <span style="background: #FEF3C7; color: #B45309; padding: 0.3rem 0.65rem; border-radius: 8px; font-size: 0.74rem; font-weight: 700;">
+                                            Active: {{ c.active_leader_role }}
+                                        </span>
+                                        {% else %}
+                                        <button type="button" onclick="openAppointCoordModal({{ c.id }}, '{{ c.name|replace("'", "") }}', '{{ c.roll_no }}')" style="background: #6D28D9; color: #FFF; border: none; padding: 0.45rem 0.9rem; border-radius: 8px; font-weight: 700; font-size: 0.78rem; cursor: pointer;">
+                                            <i class="fa-solid fa-user-plus"></i> Appoint Coordinator
+                                        </button>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- APPOINT COORDINATOR MODAL -->
+    <div id="appointCoordModal" class="modal-overlay">
+        <div class="modal-card">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; border-bottom: 1px solid #E2E8F0; padding-bottom: 0.75rem;">
+                <h3 style="margin: 0; font-weight: 800; color: #0F172A;">Appoint Club Coordinator</h3>
+                <button onclick="document.getElementById('appointCoordModal').style.display='none'" style="background: #F1F5F9; border: none; width: 32px; height: 32px; border-radius: 50%; cursor: pointer;">&times;</button>
+            </div>
+            <form method="POST" action="{{ url_for('president_appoint_coordinator') }}" onsubmit="return confirm('Are you sure you want to appoint this candidate as Club Coordinator?');" style="display: flex; flex-direction: column; gap: 1rem;">
+                <input type="hidden" name="student_id" id="coordStudentId">
+                <div style="background: #F5F3FF; border: 1px solid #DDD6FE; padding: 0.85rem; border-radius: 10px;">
+                    <div style="font-size: 0.72rem; font-weight: 800; color: #6D28D9; text-transform: uppercase;">Candidate Selected</div>
+                    <div style="font-weight: 800; font-size: 1rem; color: #0F172A;" id="coordStudentName"></div>
+                </div>
+                <div>
+                    <label style="display: block; font-size: 0.8rem; font-weight: 700; margin-bottom: 0.3rem;">Coordinator Responsibility / Team *</label>
+                    <select name="responsibility" required style="width: 100%; box-sizing: border-box; padding: 0.7rem; border-radius: 10px; border: 1px solid #CBD5E1;">
+                        <option value="Technical Team Coordinator">Technical Team Coordinator</option>
+                        <option value="Event Management Coordinator">Event Management Coordinator</option>
+                        <option value="Design & Media Coordinator">Design & Media Coordinator</option>
+                        <option value="Sponsorship Coordinator">Sponsorship Coordinator</option>
+                        <option value="Research Coordinator">Research Coordinator</option>
+                        <option value="General Recruitment Coordinator">General Recruitment Coordinator</option>
+                    </select>
+                </div>
+                <div>
+                    <label style="display: block; font-size: 0.8rem; font-weight: 700; margin-bottom: 0.3rem;">Recruitment Area *</label>
+                    <input type="text" name="recruitment_area" value="Technical & Volunteer Screening" required style="width: 100%; box-sizing: border-box; padding: 0.7rem; border-radius: 10px; border: 1px solid #CBD5E1;">
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                    <div>
+                        <label style="display: block; font-size: 0.8rem; font-weight: 700; margin-bottom: 0.3rem;">Login Username *</label>
+                        <input type="text" name="username" id="coordUsername" required style="width: 100%; box-sizing: border-box; padding: 0.7rem; border-radius: 10px; border: 1px solid #CBD5E1;">
+                    </div>
+                    <div>
+                        <label style="display: block; font-size: 0.8rem; font-weight: 700; margin-bottom: 0.3rem;">Initial Password *</label>
+                        <input type="password" name="password" placeholder="Assign password" required style="width: 100%; box-sizing: border-box; padding: 0.7rem; border-radius: 10px; border: 1px solid #CBD5E1;">
+                    </div>
+                </div>
+                <div>
+                    <label style="display: block; font-size: 0.8rem; font-weight: 700; margin-bottom: 0.3rem;">Appointment Notes</label>
+                    <textarea name="notes" rows="2" placeholder="Optional directives for coordinator..." style="width: 100%; box-sizing: border-box; padding: 0.7rem; border-radius: 10px; border: 1px solid #CBD5E1;"></textarea>
+                </div>
+                <div style="display: flex; justify-content: flex-end; gap: 0.75rem;">
+                    <button type="button" onclick="document.getElementById('appointCoordModal').style.display='none'" style="background: #F1F5F9; border: none; padding: 0.7rem 1.25rem; border-radius: 10px; font-weight: 700; cursor: pointer;">Cancel</button>
+                    <button type="submit" style="background: #6D28D9; color: #FFF; border: none; padding: 0.7rem 1.4rem; border-radius: 10px; font-weight: 700; cursor: pointer;">Confirm & Appoint Coordinator</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        function openAppointCoordModal(id, name, prn) {
+            document.getElementById('coordStudentId').value = id;
+            document.getElementById('coordStudentName').innerText = name + ' (' + prn + ')';
+            document.getElementById('coordUsername').value = 'coord_' + name.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 10) + '_' + id;
+            document.getElementById('appointCoordModal').style.display = 'flex';
+        }
+    </script>
+</body>
+</html>

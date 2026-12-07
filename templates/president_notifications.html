@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>President Notifications - {{ club['name'] }}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261207_v2">
+</head>
+<body>
+    <div class="vit-dashboard-layout">
+        {% include 'components/president_sidebar.html' %}
+
+        <main class="vit-main-content">
+            <header class="vit-topbar" style="padding: 1.2rem 2rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+                <div>
+                    <h2 style="font-size: 1.35rem; font-weight: 800; margin: 0; color: #111827;">President Notifications</h2>
+                    <span style="font-size: 0.84rem; color: #64748B;">Club creation approvals, Secretary applications, Event budgets &amp; team alerts.</span>
+                </div>
+                <form method="POST" action="{{ url_for('president_mark_all_notifs_read') }}">
+                    <button type="submit" class="ds-btn ds-btn-primary"><i class="fa-solid fa-check-double"></i> Mark All Read</button>
+                </form>
+            </header>
+
+            <div style="padding: 2rem; max-width: 960px;">
+                {% if notifs %}
+                <div style="display: flex; flex-direction: column; gap: 0.8rem;">
+                    {% for n in notifs %}
+                    <div class="ds-card" style="padding: 1rem 1.2rem; background: {{ '#EFF6FF' if not n['is_read'] else '#FFFFFF' }}; border-left: 4px solid {{ '#2563EB' if not n['is_read'] else '#CBD5E1' }}; display: flex; justify-content: space-between; align-items: center; gap: 1rem;">
+                        <div>
+                            <div style="display:flex;align-items:center;gap:0.5rem;">
+                                <strong style="color:#111827;">{{ n['title'] }}</strong>
+                                {% if not n['is_read'] %}<span class="ds-badge ds-badge-primary">Unread</span>{% endif %}
+                            </div>
+                            <div style="font-size: 0.74rem; color: #64748B;">{{ (n['created_at']|string)[:16] }}</div>
+                            <p style="margin: 0.25rem 0 0 0; font-size: 0.85rem; color: #334155;">{{ n['message'] }}</p>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="ds-card" style="padding: 2.5rem; text-align: center; color: #64748B;">No notifications yet.</div>
+                {% endif %}
+            </div>
+        </main>
+    </div>
+</body>
+</html>

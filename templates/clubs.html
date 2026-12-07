@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+
+{% block title %}Explore College Clubs - College Club Management System{% endblock %}
+
+{% block content %}
+<section class="section" style="padding-top: 3rem;">
+    <div class="container">
+        <!-- Page Title & Header -->
+        <div class="section-header">
+            <span class="section-tag"><i class="fa-solid fa-shapes"></i> Student Organizations</span>
+            <h1 class="section-title">College Clubs & Societies</h1>
+            <p class="section-desc">
+                Find your community in technical, artistic, cultural, sports, and entrepreneurship clubs. All engineering students are welcome to join.
+            </p>
+        </div>
+
+        <!-- Search & Filter Controls -->
+        <form action="{{ url_for('clubs') }}" method="GET" class="filter-bar">
+            <div class="filter-inputs">
+                <div style="position: relative; flex: 1; min-width: 250px;">
+                    <i class="fa-solid fa-magnifying-glass" style="position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); color: var(--text-muted);"></i>
+                    <input type="text" name="q" value="{{ search }}" class="form-control" placeholder="Search by club name, coordinator, or keywords..." style="padding-left: 2.5rem; width: 100%;">
+                </div>
+
+                <select name="category" class="form-control" onchange="this.form.submit()" style="min-width: 200px;">
+                    <option value="all" {% if selected_category == 'all' %}selected{% endif %}>All Categories</option>
+                    <option value="Technical & Innovation" {% if selected_category == 'Technical & Innovation' %}selected{% endif %}>Technical & Innovation</option>
+                    <option value="Cultural & Arts" {% if selected_category == 'Cultural & Arts' %}selected{% endif %}>Cultural & Arts</option>
+                    <option value="Sports & Fitness" {% if selected_category == 'Sports & Fitness' %}selected{% endif %}>Sports & Fitness</option>
+                    <option value="Personality & Skill Development" {% if selected_category == 'Personality & Skill Development' %}selected{% endif %}>Personality & Skill Development</option>
+                    <option value="Software" {% if selected_category == 'Software' %}selected{% endif %}>Software & Coding</option>
+                    <option value="Visual" {% if selected_category == 'Visual' %}selected{% endif %}>Photography & Media</option>
+                </select>
+            </div>
+
+            <div style="display: flex; gap: 0.5rem;">
+                <button type="submit" class="btn btn-primary btn-sm">
+                    <i class="fa-solid fa-filter"></i> Apply Filters
+                </button>
+                {% if search or (selected_category and selected_category != 'all') %}
+                    <a href="{{ url_for('clubs') }}" class="btn btn-secondary btn-sm">
+                        <i class="fa-solid fa-rotate-left"></i> Reset
+                    </a>
+                {% endif %}
+            </div>
+        </form>
+
+        <!-- Clubs Grid -->
+        <div class="clubs-grid">
+            {% for club in clubs %}
+            <div class="club-card">
+                <div class="club-card-banner" style="background-image: url('{{ club.image_url }}');">
+                    <div class="club-card-overlay"></div>
+                    <span class="badge badge-purple club-card-badge">
+                        <i class="fa-solid fa-tags"></i> {{ club.category.split('&')[0] }}
+                    </span>
+                    <div class="club-card-icon-wrap">
+                        <i class="fa-solid {{ club.icon }}"></i>
+                    </div>
+                </div>
+
+                <div class="club-card-body">
+                    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.35rem;">
+                        <h3 class="club-card-title">{{ club.name }}</h3>
+                        <span class="badge badge-cyan" title="Active Members">
+                            <i class="fa-solid fa-users"></i> {{ club.member_count or 0 }} Members
+                        </span>
+                    </div>
+
+                    <p class="club-card-desc">{{ club.description }}</p>
+
+                    <div class="club-coordinators">
+                        <div class="coordinator-row">
+                            <i class="fa-solid fa-user-tie"></i>
+                            <div>Faculty: <strong>{{ club.faculty_coordinator }}</strong></div>
+                        </div>
+                        <div class="coordinator-row">
+                            <i class="fa-solid fa-id-badge"></i>
+                            <div>Student Lead: <strong>{{ club.student_coordinator }}</strong></div>
+                        </div>
+                        {% if club.meeting_schedule %}
+                        <div class="coordinator-row">
+                            <i class="fa-regular fa-calendar-check"></i>
+                            <div>Meets: <span>{{ club.meeting_schedule }}</span></div>
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <div class="club-card-footer">
+                        <a href="{{ url_for('club_details', club_id=club.id) }}" class="btn btn-secondary btn-sm">
+                            <i class="fa-solid fa-circle-info"></i> View Details
+                        </a>
+
+                        {% if club.id in joined_club_ids %}
+                            <button class="btn btn-outline btn-sm" disabled style="opacity: 0.85; border-color: var(--success); color: #34d399;">
+                                <i class="fa-solid fa-check"></i> Joined
+                            </button>
+                        {% elif student_logged_in %}
+                            <form action="{{ url_for('join_club', club_id=club.id) }}" method="POST" style="flex: 1;">
+                                <button type="submit" class="btn btn-primary btn-sm btn-glow" style="width: 100%;">
+                                    <i class="fa-solid fa-user-plus"></i> Join Club
+                                </button>
+                            </form>
+                        {% else %}
+                            <a href="{{ url_for('register', club_id=club.id) }}" class="btn btn-primary btn-sm btn-glow">
+                                <i class="fa-solid fa-user-plus"></i> Join Club
+                            </a>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            {% else %}
+            <div style="grid-column: 1 / -1; text-align: center; padding: 4rem 1rem;">
+                <i class="fa-solid fa-magnifying-glass" style="font-size: 3rem; color: var(--text-muted); margin-bottom: 1rem;"></i>
+                <h3 style="font-size: 1.5rem; margin-bottom: 0.5rem;">No Clubs Match Your Query</h3>
+                <p style="color: var(--text-secondary); margin-bottom: 1.5rem;">Try modifying your search keywords or clearing the category filter.</p>
+                <a href="{{ url_for('clubs') }}" class="btn btn-secondary">Clear All Filters</a>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+{% endblock %}

@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Event &amp; Budget Approval Console - Faculty Admin</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261207_v2">
+</head>
+<body style="margin: 0; background-color: #F8FAFC; color: #1E293B; font-family: 'Plus Jakarta Sans', sans-serif;">
+    <div style="display: flex; min-height: 100vh;">
+        {% include 'components/faculty_sidebar.html' %}
+        <main style="flex: 1; min-width: 0; overflow-y: auto;">
+            {% set page_breadcrumb = 'Events & Budgets' %}
+            {% set page_title = 'Event Proposals & Expense Budget Approvals' %}
+            {% set page_subtitle = 'Review itemized event expenses, category budgets, modify approved budgets, add remarks and send directives to Club Presidents.' %}
+            {% include 'components/faculty_topbar.html' %}
+
+            <div style="padding: 2rem;">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                  {% if messages %}{% for category, message in messages %}
+                    <div style="padding: 1rem 1.25rem; border-radius: 12px; margin-bottom: 1.25rem; font-weight: 600;
+                      {% if category == 'success' %}background:#DCFCE7;color:#15803D;border:1px solid #BBF7D0;
+                      {% elif category == 'danger' %}background:#FEE2E2;color:#B91C1C;border:1px solid #FECACA;
+                      {% else %}background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE;{% endif %}">{{ message }}</div>
+                  {% endfor %}{% endif %}
+                {% endwith %}
+
+                <div style="background:#FFF;border:1px solid #E2E8F0;border-radius:16px;padding:1.25rem;margin-bottom:1.5rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.8rem;">
+                    <form method="GET" action="{{ url_for('admin_events') }}" style="display:flex;gap:0.65rem;flex-wrap:wrap;">
+                        <select name="club_id" style="padding:0.6rem;border-radius:10px;border:1px solid #CBD5E1;">
+                            <option value="all">All Clubs</option>
+                            {% for c in clubs %}<option value="{{ c.id }}" {{ 'selected' if club_filter==c.id|string else '' }}>{{ c.name }}</option>{% endfor %}
+                        </select>
+                        <select name="status" style="padding:0.6rem;border-radius:10px;border:1px solid #CBD5E1;">
+                            <option value="all">All Statuses</option>
+                            {% for st in ['Pending', 'Approved', 'Rejected', 'Upcoming', 'Completed'] %}
+                            <option value="{{ st }}" {{ 'selected' if status_filter==st else '' }}>{{ st }}</option>
+                            {% endfor %}
+                        </select>
+                        <button type="submit" style="background:#0F172A;color:#FFF;border:none;padding:0.6rem 1.1rem;border-radius:10px;font-weight:700;cursor:pointer;">Filter</button>
+                    </form>
+                    <a href="{{ url_for('admin_export_events_csv') }}" style="background:#059669;color:#FFF;text-decoration:none;padding:0.65rem 1.15rem;border-radius:10px;font-weight:700;font-size:0.82rem;"><i class="fa-solid fa-file-csv"></i> Export Event CSV</a>
+                </div>
+
+                <div style="display: flex; flex-direction: column; gap: 1.25rem;">
+                    {% for ev in events_list %}
+                    <div style="background:#FFF;border:1px solid #E2E8F0;border-radius:16px;padding:1.5rem;">
+                        <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:1rem;margin-bottom:1rem;">
+                            <div>
+                                <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;margin-bottom:0.35rem;">
+                                    <span style="background:#EFF6FF;color:#1D4ED8;padding:0.2rem 0.6rem;border-radius:9999px;font-size:0.72rem;font-weight:700;">{{ ev.club_name }}</span>
+                                    <span style="background:{{ '#DCFCE7' if ev.faculty_status=='Approved' else ('#FEE2E2' if ev.faculty_status=='Rejected' else '#FEF3C7') }};color:{{ '#15803D' if ev.faculty_status=='Approved' else ('#B91C1C' if ev.faculty_status=='Rejected' else '#B45309') }};padding:0.2rem 0.65rem;border-radius:9999px;font-size:0.72rem;font-weight:700;">Faculty Review: {{ ev.faculty_status or 'Pending' }}</span>
+                                    <span style="font-size:0.74rem;color:#64748B;">System Status: {{ ev.status }}</span>
+                                </div>
+                                <h3 style="margin:0;font-size:1.15rem;font-weight:800;color:#0F172A;">{{ ev.title }}</h3>
+                                <p style="margin:0.35rem 0;color:#475569;font-size:0.84rem;">
+                                    <i class="fa-solid fa-calendar"></i> {{ ev.date }} {{ ev.time or '' }} &bull;
+                                    <i class="fa-solid fa-location-dot"></i> {{ ev.venue }} &bull;
+                                    Expected Participants: <strong>{{ ev.expected_participants or ev.capacity or '-' }}</strong>
+                                </p>
+                                {% if ev.description %}<p style="margin:0.35rem 0;font-size:0.82rem;color:#334155;">{{ ev.description }}</p>{% endif %}
+                                {% if ev.required_materials %}<p style="margin:0.25rem 0;font-size:0.8rem;color:#475569;"><strong>Materials Required:</strong> {{ ev.required_materials }}</p>{% endif %}
+                            </div>
+                            <div style="text-align:right;min-width:190px;">
+                                <div style="font-size:0.72rem;color:#64748B;font-weight:700;text-transform:uppercase;">Total Estimated Budget</div>
+                                <div style="font-size:1.4rem;font-weight:800;color:#1D4ED8;">₹{{ '%.2f'|format(ev.total_estimated_cost or 0) }}</div>
+                                {% if ev.approved_budget is not none %}
+                                <div style="font-size:0.82rem;font-weight:700;color:#059669;">Approved Budget: ₹{{ '%.2f'|format(ev.approved_budget) }}</div>
+                                {% endif %}
+                                {% if ev.poster_image %}
+                                <a href="/{{ ev.poster_image }}" target="_blank" style="display:inline-block;margin-top:0.4rem;color:#1D4ED8;font-size:0.78rem;font-weight:700;">View Poster</a>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <!-- BUDGET BREAKDOWN & ITEMIZED EXPENSES -->
+                        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:0.65rem;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:12px;padding:0.85rem;margin-bottom:1rem;font-size:0.8rem;">
+                            <div><span style="color:#64748B;">Food Budget:</span> <strong>₹{{ '%.2f'|format(ev.food_budget or 0) }}</strong></div>
+                            <div><span style="color:#64748B;">Decoration:</span> <strong>₹{{ '%.2f'|format(ev.decoration_budget or 0) }}</strong></div>
+                            <div><span style="color:#64748B;">Technical:</span> <strong>₹{{ '%.2f'|format(ev.technical_budget or 0) }}</strong></div>
+                            <div><span style="color:#64748B;">Other Expenses:</span> <strong>₹{{ '%.2f'|format(ev.other_expenses or 0) }}</strong></div>
+                        </div>
+
+                        {% if ev.expense_items %}
+                        <div style="overflow-x:auto;margin-bottom:1rem;">
+                            <table style="width:100%;border-collapse:collapse;font-size:0.8rem;">
+                                <thead>
+                                    <tr style="background:#F1F5F9;text-align:left;">
+                                        <th style="padding:0.5rem 0.75rem;">Expense Item</th>
+                                        <th style="padding:0.5rem 0.75rem;">Quantity</th>
+                                        <th style="padding:0.5rem 0.75rem;">Estimated Cost</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for item in ev.expense_items %}
+                                    <tr style="border-bottom:1px solid #E2E8F0;">
+                                        <td style="padding:0.5rem 0.75rem;">{{ item.item_name }}</td>
+                                        <td style="padding:0.5rem 0.75rem;">{{ item.quantity }}</td>
+                                        <td style="padding:0.5rem 0.75rem;">₹{{ '%.2f'|format(item.estimated_cost or 0) }}</td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        {% endif %}
+
+                        <!-- FACULTY DECISION FORM -->
+                        <form method="POST" action="{{ url_for('admin_event_review', event_id=ev.id) }}" style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:12px;padding:1rem;display:grid;grid-template-columns:180px 1fr 1fr auto;gap:0.75rem;align-items:end;">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <div>
+                                <label style="display:block;font-size:0.74rem;font-weight:700;margin-bottom:0.25rem;">Approved Budget (₹)</label>
+                                <input type="number" step="0.01" name="approved_budget" value="{{ ev.approved_budget if ev.approved_budget is not none else (ev.total_estimated_cost or 0) }}" style="width:100%;box-sizing:border-box;padding:0.55rem;border:1px solid #CBD5E1;border-radius:8px;">
+                            </div>
+                            <div>
+                                <label style="display:block;font-size:0.74rem;font-weight:700;margin-bottom:0.25rem;">Faculty Remarks</label>
+                                <input type="text" name="faculty_remarks" value="{{ ev.faculty_remarks or '' }}" placeholder="Remarks on budget or plan..." style="width:100%;box-sizing:border-box;padding:0.55rem;border:1px solid #CBD5E1;border-radius:8px;">
+                            </div>
+                            <div>
+                                <label style="display:block;font-size:0.74rem;font-weight:700;margin-bottom:0.25rem;">Instructions to President</label>
+                                <input type="text" name="faculty_instructions" value="{{ ev.faculty_instructions or '' }}" placeholder="Safety, bills, venue rules..." style="width:100%;box-sizing:border-box;padding:0.55rem;border:1px solid #CBD5E1;border-radius:8px;">
+                            </div>
+                            <div style="display:flex;gap:0.45rem;">
+                                <button type="submit" name="decision" value="Approve" style="background:#059669;color:#FFF;border:none;padding:0.6rem 1rem;border-radius:8px;font-weight:700;cursor:pointer;">Approve &amp; Send Budget</button>
+                                <button type="submit" name="decision" value="Reject" style="background:#DC2626;color:#FFF;border:none;padding:0.6rem 0.9rem;border-radius:8px;font-weight:700;cursor:pointer;">Reject</button>
+                            </div>
+                        </form>
+                    </div>
+                    {% else %}
+                    <div style="background:#FFF;border:1px solid #E2E8F0;border-radius:16px;padding:2rem;text-align:center;color:#94A3B8;">No events matching current filter.</div>
+                    {% endfor %}
+                </div>
+            </div>
+        </main>
+    </div>
+</body>
+</html>

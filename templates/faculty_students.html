@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Management - Faculty Admin</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261207_v2">
+    <style>
+        .fa-table { width: 100%; border-collapse: separate; border-spacing: 0; }
+        .fa-table th { background: #F8FAFC; color: #475569; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; padding: 0.8rem 1rem; border-bottom: 1px solid #E2E8F0; text-align: left; }
+        .fa-table td { padding: 0.85rem 1rem; border-bottom: 1px solid #F1F5F9; font-size: 0.84rem; vertical-align: middle; }
+    </style>
+</head>
+<body style="margin: 0; background-color: #F8FAFC; color: #1E293B; font-family: 'Plus Jakarta Sans', sans-serif;">
+    <div style="display: flex; min-height: 100vh;">
+        {% include 'components/faculty_sidebar.html' %}
+        <main style="flex: 1; min-width: 0; overflow-y: auto;">
+            {% set page_breadcrumb = 'Student Management' %}
+            {% set page_title = 'College Student Directory' %}
+            {% set page_subtitle = 'Monitor registered students, club memberships, volunteer applications, resumes, and account standing.' %}
+            {% include 'components/faculty_topbar.html' %}
+
+            <div style="padding: 2rem;">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                  {% if messages %}{% for category, message in messages %}
+                    <div style="padding: 1rem 1.25rem; border-radius: 12px; margin-bottom: 1.25rem; font-weight: 600; background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE;">{{ message }}</div>
+                  {% endfor %}{% endif %}
+                {% endwith %}
+
+                <div style="background:#FFF;border:1px solid #E2E8F0;border-radius:16px;padding:1.25rem;margin-bottom:1.5rem;">
+                    <form method="GET" action="{{ url_for('admin_students') }}" style="display:flex;gap:0.7rem;flex-wrap:wrap;">
+                        <input type="text" name="q" value="{{ search_q }}" placeholder="Search student name, PRN, email..." style="flex:1;min-width:200px;padding:0.6rem 0.9rem;border-radius:10px;border:1px solid #CBD5E1;">
+                        <select name="department" style="padding:0.6rem 0.9rem;border-radius:10px;border:1px solid #CBD5E1;">
+                            <option value="all">All Departments</option>
+                            {% for d in departments %}<option value="{{ d }}" {{ 'selected' if dept_filter==d else '' }}>{{ d }}</option>{% endfor %}
+                        </select>
+                        <select name="year" style="padding:0.6rem 0.9rem;border-radius:10px;border:1px solid #CBD5E1;">
+                            <option value="all">All Years</option>
+                            {% for y in years %}<option value="{{ y }}" {{ 'selected' if year_filter==y else '' }}>{{ y }}</option>{% endfor %}
+                        </select>
+                        <select name="status" style="padding:0.6rem 0.9rem;border-radius:10px;border:1px solid #CBD5E1;">
+                            <option value="all">All Statuses</option>
+                            <option value="Active" {{ 'selected' if status_filter=='Active' else '' }}>Active</option>
+                            <option value="Suspended" {{ 'selected' if status_filter=='Suspended' else '' }}>Suspended</option>
+                        </select>
+                        <button type="submit" style="background:#0F172A;color:#FFF;border:none;padding:0.6rem 1.15rem;border-radius:10px;font-weight:700;cursor:pointer;">Filter</button>
+                    </form>
+                </div>
+
+                <div style="background:#FFF;border:1px solid #E2E8F0;border-radius:16px;overflow:hidden;">
+                    <div style="overflow-x:auto;">
+                        <table class="fa-table">
+                            <thead><tr><th>Student</th><th>PRN / Dept / Year</th><th>Clubs &amp; Volunteer Apps</th><th>Resume</th><th>Status</th><th>Action</th></tr></thead>
+                            <tbody>
+                                {% for s in students %}
+                                <tr>
+                                    <td><strong>{{ s.name }}</strong><br><small style="color:#64748B;">{{ s.email }} &bull; {{ s.phone or '-' }}</small></td>
+                                    <td><code>{{ s.roll_no }}</code><br><small style="color:#64748B;">{{ s.department }} &bull; {{ s.year }}</small></td>
+                                    <td>
+                                        <strong>{{ s.club_count }}</strong> Clubs ({{ s.joined_clubs or 'None' }})<br>
+                                        <small style="color:#1D4ED8;">{{ s.app_count }} Volunteer Applications</small>
+                                    </td>
+                                    <td>{% if s.primary_resume_path %}<a href="/{{ s.primary_resume_path }}" target="_blank" style="color:#1D4ED8;font-weight:700;font-size:0.78rem;">View PDF</a>{% else %}-{% endif %}</td>
+                                    <td><span style="background:{{ '#DCFCE7' if (s.account_status or 'Active')=='Active' else '#FEE2E2' }};color:{{ '#15803D' if (s.account_status or 'Active')=='Active' else '#B91C1C' }};padding:0.2rem 0.6rem;border-radius:9999px;font-size:0.72rem;font-weight:700;">{{ s.account_status or 'Active' }}</span></td>
+                                    <td>
+                                        <form method="POST" action="{{ url_for('admin_toggle_student_status', student_id=s.id) }}">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                            <button type="submit" style="background:#F1F5F9;color:#334155;border:1px solid #CBD5E1;padding:0.35rem 0.65rem;border-radius:6px;font-size:0.74rem;font-weight:700;cursor:pointer;">
+                                                {{ 'Suspend' if (s.account_status or 'Active')=='Active' else 'Activate' }}
+                                            </button>
+                                        </form>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    <div style="padding:1rem;display:flex;justify-content:space-between;align-items:center;border-top:1px solid #E2E8F0;font-size:0.82rem;">
+                        <span>Page {{ page }} of {{ total_pages }} ({{ total_count }} students)</span>
+                        <div style="display:flex;gap:0.4rem;">
+                            {% if page > 1 %}<a href="{{ url_for('admin_students', page=page-1, q=search_q, department=dept_filter, year=year_filter, status=status_filter) }}" style="padding:0.35rem 0.75rem;border:1px solid #CBD5E1;border-radius:8px;text-decoration:none;">Prev</a>{% endif %}
+                            {% if page < total_pages %}<a href="{{ url_for('admin_students', page=page+1, q=search_q, department=dept_filter, year=year_filter, status=status_filter) }}" style="padding:0.35rem 0.75rem;border:1px solid #CBD5E1;border-radius:8px;text-decoration:none;">Next</a>{% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+</body>
+</html>

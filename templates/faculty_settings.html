@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>System Settings - Faculty Admin</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261207_v2">
+</head>
+<body style="margin: 0; background-color: #F8FAFC; color: #1E293B; font-family: 'Plus Jakarta Sans', sans-serif;">
+    <div style="display: flex; min-height: 100vh;">
+        {% include 'components/faculty_sidebar.html' %}
+        <main style="flex: 1; min-width: 0; overflow-y: auto;">
+            {% set page_breadcrumb = 'System Settings' %}
+            {% set page_title = 'Institutional System Configuration' %}
+            {% set page_subtitle = 'Configure college metadata, academic year, departments, categories, and governance policies.' %}
+            {% include 'components/faculty_topbar.html' %}
+
+            <div style="padding: 2rem; max-width: 900px;">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                  {% if messages %}{% for category, message in messages %}
+                    <div style="padding: 1rem 1.25rem; border-radius: 12px; margin-bottom: 1.25rem; font-weight: 600; background: #DCFCE7; color: #15803D; border: 1px solid #BBF7D0;">{{ message }}</div>
+                  {% endfor %}{% endif %}
+                {% endwith %}
+
+                <div style="background:#FFF;border:1px solid #E2E8F0;border-radius:16px;padding:2rem;">
+                    <form method="POST" action="{{ url_for('admin_settings') }}" style="display:flex;flex-direction:column;gap:1.15rem;">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        {% for st in settings %}
+                        <div style="padding-bottom:0.9rem;border-bottom:1px solid #F1F5F9;">
+                            <div style="display:flex;justify-content:space-between;margin-bottom:0.35rem;">
+                                <label style="font-size:0.84rem;font-weight:800;color:#0F172A;">{{ st.setting_key|replace('_', ' ')|title }}</label>
+                                <span style="background:#EFF6FF;color:#1D4ED8;padding:0.15rem 0.5rem;border-radius:6px;font-size:0.7rem;font-weight:700;">{{ st.category }}</span>
+                            </div>
+                            <input type="text" name="{{ st.setting_key }}" value="{{ st.setting_value }}" style="width:100%;box-sizing:border-box;padding:0.7rem;border-radius:10px;border:1px solid #CBD5E1;font-family:inherit;">
+                            <small style="color:#64748B;font-size:0.74rem;">{{ st.description }}</small>
+                        </div>
+                        {% endfor %}
+                        <div style="display:flex;justify-content:flex-end;">
+                            <button type="submit" style="background:#1D4ED8;color:#FFF;border:none;padding:0.75rem 1.5rem;border-radius:10px;font-weight:700;cursor:pointer;">Save Institutional Settings</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </main>
+    </div>
+</body>
+</html>

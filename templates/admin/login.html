@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+
+{% block title %}Management Portal Sign In - VIT Pune Club System{% endblock %}
+
+{% block content %}
+<section class="section" style="padding-top: 4rem; padding-bottom: 5rem; background: #FFFFFF;">
+    <div class="container">
+        <div class="form-card" style="max-width: 520px; background: #FFFFFF; border: 1px solid #E2E8F0; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08); border-radius: 18px; margin: 0 auto; padding: 2.25rem;">
+            <div class="form-header" style="text-align: center; margin-bottom: 2rem;">
+                <div class="logo-icon" style="margin: 0 auto 1rem; width: 60px; height: 60px; font-size: 1.75rem; background: linear-gradient(135deg, #1D4ED8 0%, #0EA5E9 100%); color: #FFF; border-radius: 14px; display: flex; align-items: center; justify-content: center; box-shadow: 0 8px 20px rgba(29, 78, 216, 0.3);">
+                    <i class="fa-solid fa-user-shield"></i>
+                </div>
+                <h1 style="font-size: 1.6rem; font-weight: 800; color: #0F172A; margin-bottom: 0.35rem;">
+                    VIT Management Portal
+                </h1>
+                <p style="color: #64748B; font-size: 0.9rem;">
+                    Sign in for Admin, Faculty Coordinators & Club Secretaries
+                </p>
+            </div>
+
+            <!-- Role Credentials Quick Reference Card -->
+            <div style="background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 10px; padding: 1rem; margin-bottom: 1.5rem; font-size: 0.82rem; color: #1E3A8A;">
+                <div style="font-weight: 700; margin-bottom: 0.4rem; color: #1D4ED8;">
+                    <i class="fa-solid fa-key"></i> Authorized Credentials (अधिकार व लॉगिन तपशील):
+                </div>
+                <div style="margin-bottom: 0.25rem;">
+                    <strong>👑 Administrator (Dean):</strong> <code>admin</code> / <code>admin123</code> (संपूर्ण सिस्टीम ॲक्सेस)
+                </div>
+                <div style="margin-bottom: 0.25rem;">
+                    <strong>👔 Faculty Coordinator:</strong> <code>coord_tech</code> / <code>coord123</code> (इंटरव्ह्यू व निवड)
+                </div>
+                <div>
+                    <strong>📋 Club Secretary:</strong> <code>secretary_cc</code> / <code>secretary123</code> (क्लब चालवणे व अर्ज तपासणे)
+                </div>
+            </div>
+
+            <form action="{{ url_for('admin_login') }}" method="POST">
+                <div class="form-group" style="margin-bottom: 1.25rem;">
+                    <label class="form-label" for="username" style="font-weight: 700; color: #0F172A;">
+                        <i class="fa-solid fa-user" style="color: #2563EB;"></i> Username
+                    </label>
+                    <input type="text" id="username" name="username" class="form-control" placeholder="admin, coord_tech, or secretary_cc" required autofocus style="background: #F8FAFC; border: 1px solid #CBD5E1; color: #0F172A; padding: 0.75rem 1rem; border-radius: 10px; width: 100%;">
+                </div>
+
+                <div class="form-group" style="margin-bottom: 1.5rem;">
+                    <label class="form-label" for="password" style="font-weight: 700; color: #0F172A;">
+                        <i class="fa-solid fa-lock" style="color: #0284C7;"></i> Password
+                    </label>
+                    <input type="password" id="password" name="password" class="form-control" placeholder="••••••••" required style="background: #F8FAFC; border: 1px solid #CBD5E1; color: #0F172A; padding: 0.75rem 1rem; border-radius: 10px; width: 100%;">
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-block btn-glow" style="width: 100%; padding: 0.85rem; font-weight: 700; font-size: 1rem; border-radius: 10px; background: #1D4ED8; color: #FFF; border: none; cursor: pointer;">
+                    <i class="fa-solid fa-right-to-bracket"></i> Sign In to Console
+                </button>
+            </form>
+
+            <div style="text-align: center; margin-top: 1.5rem; font-size: 0.85rem; color: #64748B;">
+                Are you a Student? <a href="{{ url_for('login') }}" style="color: #2563EB; font-weight: 700;">Student Sign In &rarr;</a>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

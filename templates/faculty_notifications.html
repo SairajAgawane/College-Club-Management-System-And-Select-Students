@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Notification Center - Faculty Admin</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261207_v2">
+</head>
+<body style="margin: 0; background-color: #F8FAFC; color: #1E293B; font-family: 'Plus Jakarta Sans', sans-serif;">
+    <div style="display: flex; min-height: 100vh;">
+        {% include 'components/faculty_sidebar.html' %}
+        <main style="flex: 1; min-width: 0; overflow-y: auto;">
+            {% set page_breadcrumb = 'Notifications' %}
+            {% set page_title = 'Faculty Admin Notification Center' %}
+            {% set page_subtitle = 'Alerts for new club proposals, leadership appointments, approvals, and system events.' %}
+            {% include 'components/faculty_topbar.html' %}
+
+            <div style="padding: 2rem; max-width: 880px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.25rem;">
+                    <div style="display:flex;gap:0.5rem;">
+                        <a href="{{ url_for('admin_notifications', filter='all') }}" style="padding:0.45rem 1rem;border-radius:9999px;text-decoration:none;font-size:0.8rem;font-weight:700;border:1px solid #CBD5E1;background:{{ '#1D4ED8' if filter_mode=='all' else '#FFF' }};color:{{ '#FFF' if filter_mode=='all' else '#475569' }};">All</a>
+                        <a href="{{ url_for('admin_notifications', filter='unread') }}" style="padding:0.45rem 1rem;border-radius:9999px;text-decoration:none;font-size:0.8rem;font-weight:700;border:1px solid #CBD5E1;background:{{ '#1D4ED8' if filter_mode=='unread' else '#FFF' }};color:{{ '#FFF' if filter_mode=='unread' else '#475569' }};">Unread ({{ unread_notif_count }})</a>
+                    </div>
+                    <form method="POST" action="{{ url_for('admin_mark_all_notifs_read') }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" style="background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE;padding:0.5rem 0.9rem;border-radius:8px;font-weight:700;font-size:0.78rem;cursor:pointer;">Mark All Read</button>
+                    </form>
+                </div>
+
+                <div style="display:flex;flex-direction:column;gap:0.8rem;">
+                    {% for n in notifications_list %}
+                    <div style="background:{{ '#EFF6FF' if n.is_read==0 else '#FFF' }};border:1px solid {{ '#BFDBFE' if n.is_read==0 else '#E2E8F0' }};border-radius:14px;padding:1.15rem;display:flex;justify-content:space-between;align-items:center;gap:1rem;">
+                        <div>
+                            <strong style="color:#0F172A;">{{ n.title }}</strong> {% if n.club_name %}<span style="background:#F1F5F9;padding:0.15rem 0.45rem;border-radius:4px;font-size:0.72rem;font-weight:700;">{{ n.club_name }}</span>{% endif %}
+                            <p style="margin:0.3rem 0;font-size:0.84rem;color:#475569;">{{ n.message }}</p>
+                            <small style="color:#94A3B8;">{{ n.created_at }}</small>
+                        </div>
+                        {% if n.is_read == 0 %}
+                        <form method="POST" action="{{ url_for('admin_mark_notif_read', notif_id=n.id) }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" style="background:#FFF;color:#1D4ED8;border:1px solid #BFDBFE;padding:0.35rem 0.7rem;border-radius:8px;font-weight:700;font-size:0.74rem;cursor:pointer;">Mark Read</button>
+                        </form>
+                        {% endif %}
+                    </div>
+                    {% else %}
+                    <div style="background:#FFF;border:1px solid #E2E8F0;border-radius:14px;padding:2.5rem;text-align:center;color:#94A3B8;">No notifications.</div>
+                    {% endfor %}
+                </div>
+            </div>
+        </main>
+    </div>
+</body>
+</html>

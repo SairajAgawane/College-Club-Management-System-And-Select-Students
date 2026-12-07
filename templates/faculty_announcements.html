@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>College-Wide Announcements - Faculty Admin</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261207_v2">
+</head>
+<body style="margin: 0; background-color: #F8FAFC; color: #1E293B; font-family: 'Plus Jakarta Sans', sans-serif;">
+    <div style="display: flex; min-height: 100vh;">
+        {% include 'components/faculty_sidebar.html' %}
+        <main style="flex: 1; min-width: 0; overflow-y: auto;">
+            {% set page_breadcrumb = 'Announcements' %}
+            {% set page_title = 'College-Wide Announcements &amp; Directives' %}
+            {% set page_subtitle = 'Broadcast official institutional announcements across students, club councils, and faculty.' %}
+            {% include 'components/faculty_topbar.html' %}
+
+            <div style="padding: 2rem;">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                  {% if messages %}{% for category, message in messages %}
+                    <div style="padding: 1rem 1.25rem; border-radius: 12px; margin-bottom: 1.25rem; font-weight: 600; background: #DCFCE7; color: #15803D; border: 1px solid #BBF7D0;">{{ message }}</div>
+                  {% endfor %}{% endif %}
+                {% endwith %}
+
+                <div style="display:grid;grid-template-columns:1fr 1.25fr;gap:1.5rem;">
+                    <div style="background:#FFF;border:1px solid #E2E8F0;border-radius:16px;padding:1.5rem;height:fit-content;">
+                        <h3 style="margin:0 0 1rem 0;font-weight:800;">Publish Institutional Announcement</h3>
+                        <form method="POST" action="{{ url_for('admin_announcements') }}" style="display:flex;flex-direction:column;gap:0.9rem;">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="text" name="title" placeholder="Announcement Title *" required style="padding:0.7rem;border-radius:10px;border:1px solid #CBD5E1;">
+                            <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;">
+                                <select name="category" style="padding:0.65rem;border-radius:10px;border:1px solid #CBD5E1;">
+                                    <option value="General">General</option><option value="Governance">Governance</option>
+                                    <option value="Recruitment">Recruitment</option><option value="Events">Events</option><option value="Urgent">Urgent</option>
+                                </select>
+                                <select name="target_audience" style="padding:0.65rem;border-radius:10px;border:1px solid #CBD5E1;">
+                                    <option value="All Students">All Students</option>
+                                    <option value="All Clubs">All Clubs</option>
+                                    <option value="Selected Club">Selected Club</option>
+                                    <option value="All Presidents">All Presidents</option>
+                                    <option value="All Secretaries">All Secretaries</option>
+                                    <option value="All Coordinators">All Coordinators</option>
+                                    <option value="All Faculty Members">All Faculty Members</option>
+                                </select>
+                            </div>
+                            <select name="target_club_id" style="padding:0.65rem;border-radius:10px;border:1px solid #CBD5E1;">
+                                <option value="0">-- All Clubs (unless Selected Club chosen) --</option>
+                                {% for c in clubs %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+                            </select>
+                            <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;">
+                                <select name="priority" style="padding:0.65rem;border-radius:10px;border:1px solid #CBD5E1;">
+                                    <option value="Normal">Normal</option><option value="High">High</option><option value="Urgent">Urgent</option>
+                                </select>
+                                <select name="status" style="padding:0.65rem;border-radius:10px;border:1px solid #CBD5E1;">
+                                    <option value="Published">Publish Now</option><option value="Draft">Save Draft</option><option value="Scheduled">Schedule</option>
+                                </select>
+                            </div>
+                            <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;">
+                                <input type="date" name="publish_date" style="padding:0.65rem;border-radius:10px;border:1px solid #CBD5E1;">
+                                <input type="date" name="expiry_date" style="padding:0.65rem;border-radius:10px;border:1px solid #CBD5E1;">
+                            </div>
+                            <textarea name="message" rows="4" placeholder="Announcement details *" required style="padding:0.7rem;border-radius:10px;border:1px solid #CBD5E1;font-family:inherit;"></textarea>
+                            <button type="submit" style="background:#1D4ED8;color:#FFF;border:none;padding:0.75rem;border-radius:10px;font-weight:700;cursor:pointer;">Publish &amp; Notify</button>
+                        </form>
+                    </div>
+
+                    <div style="display:flex;flex-direction:column;gap:1rem;">
+                        {% for a in announcements %}
+                        <div style="background:#FFF;border:1px solid #E2E8F0;border-radius:16px;padding:1.25rem;">
+                            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem;">
+                                <span style="background:#EFF6FF;color:#1D4ED8;padding:0.2rem 0.6rem;border-radius:6px;font-size:0.72rem;font-weight:700;">{{ a.scope or 'Club' }} &bull; {{ a.target_audience }}</span>
+                                <span style="background:{{ '#DCFCE7' if a.status=='Published' else '#F1F5F9' }};color:{{ '#15803D' if a.status=='Published' else '#64748B' }};padding:0.2rem 0.6rem;border-radius:9999px;font-size:0.72rem;font-weight:700;">{{ a.status }}</span>
+                            </div>
+                            <h4 style="margin:0.25rem 0;font-weight:800;">{{ a.title }}</h4>
+                            <p style="margin:0 0 0.75rem 0;font-size:0.84rem;color:#475569;">{{ a.message }}</p>
+                            <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.74rem;color:#64748B;">
+                                <span>{{ a.publish_date }} {% if a.club_name %}&bull; {{ a.club_name }}{% endif %}</span>
+                                <form method="POST" action="{{ url_for('admin_announcement_action', ann_id=a.id) }}" style="display:flex;gap:0.35rem;">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    {% if a.status != 'Published' %}<button type="submit" name="action" value="Published" style="background:#DCFCE7;color:#15803D;border:none;padding:0.25rem 0.6rem;border-radius:6px;font-weight:700;cursor:pointer;">Publish</button>{% endif %}
+                                    {% if a.status != 'Archived' %}<button type="submit" name="action" value="Archived" style="background:#F1F5F9;color:#475569;border:none;padding:0.25rem 0.6rem;border-radius:6px;font-weight:700;cursor:pointer;">Archive</button>{% endif %}
+                                </form>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+</body>
+</html>

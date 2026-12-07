@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Faculty Instructions - Faculty Admin</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261207_v2">
+</head>
+<body style="margin: 0; background-color: #F8FAFC; color: #1E293B; font-family: 'Plus Jakarta Sans', sans-serif;">
+    <div style="display: flex; min-height: 100vh;">
+        {% include 'components/faculty_sidebar.html' %}
+        <main style="flex: 1; min-width: 0;">
+            {% set page_breadcrumb = 'Faculty Instructions' %}
+            {% set page_title = 'Institutional Instructions Dispatch' %}
+            {% set page_subtitle = 'Send official instructions to Club Presidents, Secretaries, Coordinators, or all members of a club.' %}
+            {% include 'components/faculty_topbar.html' %}
+
+            <div style="padding: 2rem; max-width: 960px;">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                  {% if messages %}{% for category, message in messages %}
+                    <div style="padding: 1rem 1.25rem; border-radius: 12px; margin-bottom: 1.25rem; font-weight: 600; background: #DCFCE7; color: #166534; border: 1px solid #BBF7D0;">{{ message }}</div>
+                  {% endfor %}{% endif %}
+                {% endwith %}
+
+                <div style="background: #FFF; border: 1px solid #E2E8F0; border-radius: 18px; padding: 1.65rem; margin-bottom: 1.75rem;">
+                    <h3 style="margin: 0 0 1rem 0; font-size: 1.05rem; font-weight: 800;">Send Faculty Instruction</h3>
+                    <form method="POST" action="{{ url_for('admin_instructions') }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 1rem; margin-bottom: 0.85rem;">
+                            <div>
+                                <label style="display:block;font-size:0.78rem;font-weight:700;margin-bottom:0.25rem;">Target Club (Optional for All)</label>
+                                <select name="target_club_id" style="width:100%;padding:0.6rem;border:1px solid #CBD5E1;border-radius:8px;background:#FFF;">
+                                    <option value="">All Clubs</option>
+                                    {% for c in clubs %}<option value="{{ c['id'] }}">{{ c['name'] }}</option>{% endfor %}
+                                </select>
+                            </div>
+                            <div>
+                                <label style="display:block;font-size:0.78rem;font-weight:700;margin-bottom:0.25rem;">Target Role *</label>
+                                <select name="target_role" required style="width:100%;padding:0.6rem;border:1px solid #CBD5E1;border-radius:8px;background:#FFF;">
+                                    <option value="Club President">Club President</option>
+                                    <option value="Club Secretary">Club Secretary</option>
+                                    <option value="Club Coordinator">Club Coordinator</option>
+                                    <option value="All Club Members">All Club Members</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label style="display:block;font-size:0.78rem;font-weight:700;margin-bottom:0.25rem;">Title *</label>
+                                <input type="text" name="title" required style="width:100%;box-sizing:border-box;padding:0.6rem;border:1px solid #CBD5E1;border-radius:8px;">
+                            </div>
+                        </div>
+                        <div style="margin-bottom: 1rem;">
+                            <label style="display:block;font-size:0.78rem;font-weight:700;margin-bottom:0.25rem;">Instruction Content *</label>
+                            <textarea name="instruction_text" rows="3" required style="width:100%;box-sizing:border-box;padding:0.6rem;border:1px solid #CBD5E1;border-radius:8px;font-family:inherit;"></textarea>
+                        </div>
+                        <button type="submit" style="background:#2563EB;color:#FFF;border:none;padding:0.78rem 1.5rem;border-radius:10px;font-weight:800;cursor:pointer;">Dispatch Instruction</button>
+                    </form>
+                </div>
+
+                <div style="background: #FFF; border: 1px solid #E2E8F0; border-radius: 18px; padding: 1.5rem;">
+                    <h3 style="margin: 0 0 1rem 0; font-size: 1.05rem; font-weight: 800;">Sent Faculty Instructions ({{ instructions_list|length }})</h3>
+                    {% for fi in instructions_list %}
+                    <div style="border-bottom: 1px solid #F1F5F9; padding: 0.75rem 0;">
+                        <strong>{{ fi['title'] }}</strong> &bull; <span style="color:#2563EB;">{{ fi['target_role'] }} ({{ fi['club_name'] or 'All Clubs' }})</span>
+                        <div style="font-size: 0.84rem; color: #334155;">{{ fi['instruction_text'] }}</div>
+                        <small style="color: #64748B;">Sent by {{ fi['sender_name'] }} on {{ (fi['created_at']|string)[:16] }}</small>
+                    </div>
+                    {% else %}<p style="color:#64748B;margin:0;">No instructions dispatched yet.</p>{% endfor %}
+                </div>
+            </div>
+        </main>
+    </div>
+</body>
+</html>

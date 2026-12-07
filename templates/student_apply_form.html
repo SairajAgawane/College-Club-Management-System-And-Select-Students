@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Apply for {{ pos['title'] }} - VIT Club Hub</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261207_v2">
+    <style>
+        .fg { display: flex; flex-direction: column; gap: 0.35rem; margin-bottom: 1rem; }
+        .fg label { font-size: 0.8rem; font-weight: 700; color: #334155; }
+        .fg input, .fg select, .fg textarea { padding: 0.68rem 0.9rem; border: 1px solid #CBD5E1; border-radius: 10px; font-family: inherit; font-size: 0.9rem; }
+        .fg input[readonly] { background: #F1F5F9; color: #475569; }
+    </style>
+</head>
+<body style="margin: 0; background-color: #F8FAFC; color: #1E293B; font-family: 'Plus Jakarta Sans', sans-serif;">
+    <div class="vit-dashboard-layout">
+        {% include 'components/student_sidebar.html' %}
+
+        <main class="vit-main-content">
+            <header class="vit-topbar" style="background: #FFFFFF; border-bottom: 1px solid #E2E8F0; padding: 1.25rem 2rem; display: flex; justify-content: space-between; align-items: center;">
+                <div>
+                    <h2 style="font-size: 1.35rem; font-weight: 800; margin: 0;">Apply: {{ pos['title'] }} ({{ pos['position_type'] or 'Volunteer' }})</h2>
+                    <span style="font-size: 0.84rem; color: #2563EB; font-weight: 700;">{{ pos['club_name'] }} &bull; Applicant: {{ student['name'] }}</span>
+                </div>
+                <a href="{{ url_for('student_eligible_positions') }}" style="color: #475569; font-weight: 700; text-decoration: none; font-size: 0.85rem;">&larr; Back</a>
+            </header>
+
+            <div class="vit-dashboard-body" style="padding: 2rem; max-width: 820px;">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}{% for category, message in messages %}
+                        <div style="margin-bottom: 1.25rem; border-radius: 12px; padding: 0.9rem 1.2rem; font-weight: 600; background: #FEE2E2; color: #991B1B; border: 1px solid #FECACA;">{{ message }}</div>
+                    {% endfor %}{% endif %}
+                {% endwith %}
+
+                <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 18px; padding: 1.75rem;">
+                    <form method="POST"
+                          action="{% if direct_club_apply %}{{ url_for('student_club_register', club_id=pos['club_id']) }}{% else %}{{ url_for('student_apply_requirement', position_id=pos['id']) }}{% endif %}"
+                          enctype="multipart/form-data">
+                        {% if direct_club_apply %}
+                        <div class="fg">
+                            <label>Position Applying For *</label>
+                            <select name="position" required>
+                                {% for rname in ['Volunteer', 'Coordinator', 'Secretary', 'President'] %}
+                                <option value="{{ rname }}" {{ 'selected' if (selected_role or pos['position_type']) == rname else '' }}>{{ rname }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        {% endif %}
+
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem;">
+                            <div class="fg"><label>Student Name</label><input type="text" value="{{ student['name'] }}" readonly></div>
+                            <div class="fg"><label>PRN / Student ID</label><input type="text" value="{{ student['roll_no'] }}" readonly></div>
+                            <div class="fg"><label>Department</label><input type="text" value="{{ student['department'] }}" readonly></div>
+                            <div class="fg"><label>Academic Year</label><input type="text" value="{{ norm_year }}" readonly></div>
+                        </div>
+
+                        <div class="fg">
+                            <label>Upload Resume / CV (PDF / DOCX)</label>
+                            <input type="file" name="resume_file" accept=".pdf,.doc,.docx">
+                            {% if student['resume_url'] %}
+                            <small style="color:#059669;font-weight:600;">Profile resume attached ({{ student['resume_filename'] or 'resume.pdf' }}) — upload a new file to replace if desired.</small>
+                            {% endif %}
+                        </div>
+
+                        <div class="fg">
+                            <label>Skills &amp; Prior Experience *</label>
+                            <textarea name="skills" rows="3" required placeholder="List your technical, management, communication or leadership skills..."></textarea>
+                        </div>
+
+                        <div class="fg">
+                            <label>Why do you want to join {{ pos['club_name'] }} as {{ pos['position_type'] or 'Volunteer' }}? *</label>
+                            <textarea name="why_join_club" rows="3" required placeholder="Share your motivation and how you will contribute..."></textarea>
+                        </div>
+
+                        <div class="fg">
+                            <label>Additional Information (Availability / Portfolio Link)</label>
+                            <textarea name="additional_info" rows="2" placeholder="Optional GitHub, LinkedIn, or weekly availability..."></textarea>
+                        </div>
+
+                        <button type="submit" style="background: #2563EB; color: #FFF; border: none; padding: 0.85rem 1.75rem; border-radius: 10px; font-weight: 800; cursor: pointer;">
+                            <i class="fa-solid fa-paper-plane"></i> Submit Application
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </main>
+    </div>
+</body>
+</html>

@@ -1,0 +1,311 @@
+{% extends "base.html" %}
+
+{% block title %}Student Dashboard - College Club Management System{% endblock %}
+
+{% block content %}
+<section class="dashboard-wrapper">
+    <div class="container">
+        <!-- Top Profile Header -->
+        <div class="dashboard-header">
+            <div class="dashboard-user-info">
+                <div class="dashboard-avatar">
+                    <i class="fa-solid fa-graduation-cap"></i>
+                </div>
+                <div>
+                    <span class="badge badge-primary" style="margin-bottom: 0.35rem;">
+                        <i class="fa-solid fa-id-badge"></i> {{ student.roll_no }}
+                    </span>
+                    <h1 style="font-size: 2rem; font-weight: 800;">{{ student.name }}</h1>
+                    <p style="color: var(--text-secondary); font-size: 0.92rem;">
+                        {{ student.department }} &bull; {{ student.year }}
+                    </p>
+                </div>
+            </div>
+
+            <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+                <a href="{{ url_for('clubs') }}" class="btn btn-secondary btn-sm">
+                    <i class="fa-solid fa-compass"></i> Explore More Clubs
+                </a>
+                <a href="{{ url_for('events') }}" class="btn btn-primary btn-sm btn-glow">
+                    <i class="fa-solid fa-ticket"></i> Browse Events
+                </a>
+            </div>
+        </div>
+
+        <!-- Student Metrics Summary Cards -->
+        <div class="dashboard-stats-grid">
+            <div class="stat-card">
+                <div class="stat-card-icon icon-purple">
+                    <i class="fa-solid fa-users"></i>
+                </div>
+                <div>
+                    <div style="font-size: 1.6rem; font-weight: 800;">{{ joined_clubs|length }}</div>
+                    <div style="font-size: 0.85rem; color: var(--text-secondary);">Clubs Enrolled</div>
+                </div>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-card-icon icon-blue">
+                    <i class="fa-solid fa-calendar-check"></i>
+                </div>
+                <div>
+                    <div style="font-size: 1.6rem; font-weight: 800;">{{ registered_events|length }}</div>
+                    <div style="font-size: 0.85rem; color: var(--text-secondary);">Events Registered</div>
+                </div>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-card-icon icon-emerald">
+                    <i class="fa-solid fa-envelope"></i>
+                </div>
+                <div>
+                    <div style="font-size: 0.95rem; font-weight: 700; color: var(--text-primary); text-overflow: ellipsis; overflow: hidden; max-width: 170px;">{{ student.email }}</div>
+                    <div style="font-size: 0.82rem; color: var(--text-secondary);">Verified College Email</div>
+                </div>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-card-icon icon-amber">
+                    <i class="fa-solid fa-phone"></i>
+                </div>
+                <div>
+                    <div style="font-size: 1.05rem; font-weight: 700;">{{ student.phone }}</div>
+                    <div style="font-size: 0.85rem; color: var(--text-secondary);">Student Mobile</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab Navigation for Sections -->
+        <div class="tabs-container">
+            <div class="tabs-nav">
+                <button class="tab-btn active" data-tab-target="tab-my-clubs">
+                    <i class="fa-solid fa-users-viewfinder"></i> My Enrolled Clubs ({{ joined_clubs|length }})
+                </button>
+                <button class="tab-btn" data-tab-target="tab-my-events">
+                    <i class="fa-solid fa-ticket"></i> Registered Events ({{ registered_events|length }})
+                </button>
+                <button class="tab-btn" data-tab-target="tab-profile">
+                    <i class="fa-solid fa-address-card"></i> Student Profile
+                </button>
+            </div>
+
+            <!-- Tab 1: Joined Clubs -->
+            <div id="tab-my-clubs" class="tab-pane active">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+                    <h2 style="font-size: 1.35rem; font-weight: 700;">Your Club Memberships</h2>
+                    <a href="{{ url_for('clubs') }}" class="btn btn-outline btn-sm">
+                        <i class="fa-solid fa-plus"></i> Join Another Club
+                    </a>
+                </div>
+
+                {% if joined_clubs %}
+                <div class="clubs-grid">
+                    {% for club in joined_clubs %}
+                    <div class="club-card">
+                        <div class="club-card-banner" style="background-image: url('{{ club.image_url }}');">
+                            <div class="club-card-overlay"></div>
+                            <span class="badge {% if club.reg_status == 'Approved' %}badge-success{% elif club.reg_status == 'Interview Scheduled' %}badge-purple{% else %}badge-warning{% endif %} club-card-badge">
+                                {% if club.reg_status == 'Approved' %}
+                                    <i class="fa-solid fa-circle-check"></i> Active Member
+                                {% elif club.reg_status == 'Interview Scheduled' %}
+                                    <i class="fa-solid fa-calendar-check"></i> Interview Scheduled
+                                {% else %}
+                                    <i class="fa-solid fa-clock"></i> Application Pending
+                                {% endif %}
+                            </span>
+                            <div class="club-card-icon-wrap">
+                                <i class="fa-solid {{ club.icon }}"></i>
+                            </div>
+                        </div>
+
+                        <div class="club-card-body">
+                            <h3 class="club-card-title">{{ club.name }}</h3>
+                            <p class="club-card-desc">{{ club.description }}</p>
+
+                            <!-- Interview Schedule Alert Box if announced by Admin -->
+                            {% if club.reg_status == 'Interview Scheduled' %}
+                            <div style="background: rgba(139, 92, 246, 0.15); border: 1px solid rgba(139, 92, 246, 0.4); border-radius: var(--radius-sm); padding: 0.75rem; margin-bottom: 0.85rem;">
+                                <div style="color: #c084fc; font-weight: 700; font-size: 0.85rem; margin-bottom: 0.25rem;">
+                                    <i class="fa-solid fa-calendar-star"></i> Interview Scheduled by Admin
+                                </div>
+                                <div style="font-size: 0.82rem; color: var(--text-primary);">
+                                    <strong>Date:</strong> {{ club.interview_date }} &nbsp;|&nbsp; <strong>Time:</strong> {{ club.interview_time }}
+                                </div>
+                                <div style="font-size: 0.82rem; color: var(--text-secondary); margin-top: 0.2rem;">
+                                    <strong>Venue:</strong> {{ club.interview_venue or 'College Tech Council Room' }}
+                                </div>
+                                {% if club.interview_notes %}
+                                <div style="font-size: 0.78rem; color: var(--text-muted); margin-top: 0.25rem;">
+                                    <em>Note: {{ club.interview_notes }}</em>
+                                </div>
+                                {% endif %}
+                            </div>
+                            {% endif %}
+
+                            <!-- User Submitted Profile details -->
+                            {% if club.interests or club.skills %}
+                            <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-glass); border-radius: var(--radius-sm); padding: 0.65rem; margin-bottom: 0.85rem; font-size: 0.82rem;">
+                                {% if club.interests %}
+                                <div style="margin-bottom: 0.25rem;">
+                                    <strong style="color: #ec4899;"><i class="fa-solid fa-heart"></i> Interests:</strong> {{ club.interests }}
+                                </div>
+                                {% endif %}
+                                {% if club.skills %}
+                                <div>
+                                    <strong style="color: #38bdf8;"><i class="fa-solid fa-screwdriver-wrench"></i> Skills:</strong> {{ club.skills }}
+                                </div>
+                                {% endif %}
+                            </div>
+                            {% endif %}
+
+                            <div class="club-coordinators">
+                                <div class="coordinator-row">
+                                    <i class="fa-solid fa-user-tie"></i>
+                                    <div>Faculty: <strong>{{ club.faculty_coordinator.split('(')[0] }}</strong></div>
+                                </div>
+                                <div class="coordinator-row">
+                                    <i class="fa-regular fa-clock"></i>
+                                    <div>Schedule: <span>{{ club.meeting_schedule }}</span></div>
+                                </div>
+                            </div>
+
+                            <div class="club-card-footer">
+                                <a href="{{ url_for('club_details', club_id=club.id) }}" class="btn btn-secondary btn-sm">
+                                    <i class="fa-solid fa-circle-info"></i> Details
+                                </a>
+                                <form action="{{ url_for('leave_club', club_id=club.id) }}" method="POST" onsubmit="return confirm('Do you want to withdraw/leave {{ club.name }}?');" style="flex: 1;">
+                                    <button type="submit" class="btn btn-danger btn-sm" style="width: 100%;">
+                                        <i class="fa-solid fa-arrow-right-from-bracket"></i> Leave
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="glass-card card-padding" style="text-align: center; padding: 3rem 1.5rem;">
+                    <i class="fa-solid fa-shapes" style="font-size: 3rem; color: var(--text-muted); margin-bottom: 1rem;"></i>
+                    <h3 style="font-size: 1.35rem; margin-bottom: 0.5rem;">You have not joined any clubs yet!</h3>
+                    <p style="color: var(--text-secondary); margin-bottom: 1.5rem;">
+                        Explore our 9 dynamic engineering college clubs and start participating today.
+                    </p>
+                    <a href="{{ url_for('clubs') }}" class="btn btn-primary btn-glow">
+                        <i class="fa-solid fa-compass"></i> Explore All Clubs
+                    </a>
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- Tab 2: Registered Events -->
+            <div id="tab-my-events" class="tab-pane" style="display: none;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+                    <h2 style="font-size: 1.35rem; font-weight: 700;">Upcoming Events You're Attending</h2>
+                    <a href="{{ url_for('events') }}" class="btn btn-outline btn-sm">
+                        <i class="fa-solid fa-calendar-plus"></i> Find More Events
+                    </a>
+                </div>
+
+                {% if registered_events %}
+                <div class="events-grid">
+                    {% for event in registered_events %}
+                    <div class="event-card">
+                        <div class="event-meta-top">
+                            <div class="event-date-chip">
+                                <i class="fa-regular fa-calendar-days"></i> {{ event.date }}
+                            </div>
+                            <span class="badge badge-cyan">
+                                <i class="fa-solid fa-users"></i> {{ event.club_name }}
+                            </span>
+                        </div>
+
+                        <h3 class="event-title">{{ event.title }}</h3>
+                        <p class="event-desc">{{ event.description }}</p>
+
+                        <div class="event-details-list">
+                            <div class="event-detail-item">
+                                <i class="fa-regular fa-clock"></i>
+                                <div>Time: <span>{{ event.time }}</span></div>
+                            </div>
+                            <div class="event-detail-item">
+                                <i class="fa-solid fa-location-dot"></i>
+                                <div>Venue: <span>{{ event.venue }}</span></div>
+                            </div>
+                            <div class="event-detail-item">
+                                <i class="fa-solid fa-calendar-check"></i>
+                                <div>Booked on: <span>{{ event.event_reg_date.split()[0] if event.event_reg_date else 'Recently' }}</span></div>
+                            </div>
+                        </div>
+
+                        <div style="margin-top: auto; display: flex; align-items: center; justify-content: space-between;">
+                            <span class="badge badge-success" style="padding: 0.5rem 0.85rem;">
+                                <i class="fa-solid fa-circle-check"></i> Registration Confirmed
+                            </span>
+                            <span style="font-size: 0.8rem; color: var(--text-muted);"><i class="fa-solid fa-qrcode"></i> Digital Pass Active</span>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="glass-card card-padding" style="text-align: center; padding: 3rem 1.5rem;">
+                    <i class="fa-regular fa-calendar-plus" style="font-size: 3rem; color: var(--text-muted); margin-bottom: 1rem;"></i>
+                    <h3 style="font-size: 1.35rem; margin-bottom: 0.5rem;">No Event Registrations Yet</h3>
+                    <p style="color: var(--text-secondary); margin-bottom: 1.5rem;">
+                        Participate in upcoming workshops, hackathons, and guest seminars.
+                    </p>
+                    <a href="{{ url_for('events') }}" class="btn btn-primary btn-glow">
+                        <i class="fa-solid fa-calendar-days"></i> View Events Calendar
+                    </a>
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- Tab 3: Student Profile -->
+            <div id="tab-profile" class="tab-pane" style="display: none;">
+                <div class="glass-card card-padding" style="max-width: 760px; margin: 0 auto;">
+                    <h2 style="font-size: 1.4rem; font-weight: 700; margin-bottom: 1.5rem; display: flex; align-items: center; gap: 0.6rem;">
+                        <i class="fa-solid fa-address-card" style="color: var(--primary-light);"></i> Academic Profile Record
+                    </h2>
+
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem;">
+                        <div style="background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border-glass); padding: 1rem; border-radius: var(--radius-md);">
+                            <span style="font-size: 0.78rem; text-transform: uppercase; color: var(--text-muted); font-weight: 700;">Student Name</span>
+                            <div style="font-size: 1.05rem; font-weight: 600; margin-top: 0.25rem;">{{ student.name }}</div>
+                        </div>
+
+                        <div style="background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border-glass); padding: 1rem; border-radius: var(--radius-md);">
+                            <span style="font-size: 0.78rem; text-transform: uppercase; color: var(--text-muted); font-weight: 700;">PRN / Roll Number</span>
+                            <div style="font-size: 1.05rem; font-weight: 600; margin-top: 0.25rem;">{{ student.roll_no }}</div>
+                        </div>
+
+                        <div style="background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border-glass); padding: 1rem; border-radius: var(--radius-md);">
+                            <span style="font-size: 0.78rem; text-transform: uppercase; color: var(--text-muted); font-weight: 700;">Academic Department</span>
+                            <div style="font-size: 1.05rem; font-weight: 600; margin-top: 0.25rem;">{{ student.department }}</div>
+                        </div>
+
+                        <div style="background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border-glass); padding: 1rem; border-radius: var(--radius-md);">
+                            <span style="font-size: 0.78rem; text-transform: uppercase; color: var(--text-muted); font-weight: 700;">Year of Study</span>
+                            <div style="font-size: 1.05rem; font-weight: 600; margin-top: 0.25rem;">{{ student.year }}</div>
+                        </div>
+
+                        <div style="background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border-glass); padding: 1rem; border-radius: var(--radius-md);">
+                            <span style="font-size: 0.78rem; text-transform: uppercase; color: var(--text-muted); font-weight: 700;">Registered Email</span>
+                            <div style="font-size: 1.05rem; font-weight: 600; margin-top: 0.25rem;">{{ student.email }}</div>
+                        </div>
+
+                        <div style="background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border-glass); padding: 1rem; border-radius: var(--radius-md);">
+                            <span style="font-size: 0.78rem; text-transform: uppercase; color: var(--text-muted); font-weight: 700;">Contact Phone</span>
+                            <div style="font-size: 1.05rem; font-weight: 600; margin-top: 0.25rem;">{{ student.phone }}</div>
+                        </div>
+                    </div>
+
+                    <div style="margin-top: 2rem; padding: 1rem; background: rgba(99, 102, 241, 0.08); border: 1px solid rgba(99, 102, 241, 0.2); border-radius: var(--radius-md); font-size: 0.88rem; color: var(--text-secondary); display: flex; align-items: center; gap: 0.75rem;">
+                        <i class="fa-solid fa-shield-check" style="color: var(--primary-light); font-size: 1.25rem;"></i>
+                        <div>Profile data is securely synchronized with the central college examination and club records.</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

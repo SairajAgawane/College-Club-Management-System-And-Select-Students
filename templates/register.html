@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Registration - ClubHub Portal</title>
+    <!-- Modern Typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <!-- FontAwesome 6 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <style>
+        :root {
+            --font-main: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+            --glass-bg: rgba(15, 23, 42, 0.75);
+            --glass-border: rgba(255, 255, 255, 0.16);
+            --glass-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.1);
+            --student-accent: #EC4899;
+            --student-glow: rgba(236, 72, 153, 0.4);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: var(--font-main);
+        }
+
+        body {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            background: #090D16 url("https://i.ibb.co/sGvhnym/colorful-abstract-background-23-2148461177.avif") no-repeat center center fixed;
+            background-size: cover;
+            color: #F8FAFC;
+            padding: 2rem 1.5rem;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(circle at 50% 15%, rgba(15, 23, 42, 0.5) 0%, rgba(10, 15, 30, 0.85) 100%);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        .reg-container {
+            position: relative;
+            z-index: 2;
+            width: 100%;
+            max-width: 780px;
+            margin: auto;
+        }
+
+        .reg-card {
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: 24px;
+            padding: 2.5rem;
+            backdrop-filter: blur(25px);
+            -webkit-backdrop-filter: blur(25px);
+            box-shadow: var(--glass-shadow);
+            position: relative;
+            overflow: hidden;
+            animation: zoomIn 0.35s ease;
+        }
+
+        .reg-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 5px;
+            background: linear-gradient(90deg, #EC4899, #8B5CF6);
+        }
+
+        .top-nav-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+        }
+
+        .back-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: #94A3B8;
+            text-decoration: none;
+            transition: color 0.2s ease;
+        }
+
+        .back-link:hover {
+            color: #FFFFFF;
+        }
+
+        .role-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            padding: 0.35rem 0.85rem;
+            background: rgba(236, 72, 153, 0.15);
+            border: 1px solid rgba(236, 72, 153, 0.35);
+            border-radius: 999px;
+            font-size: 0.75rem;
+            font-weight: 800;
+            color: #F472B6;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .reg-header {
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+
+        .reg-header h1 {
+            font-size: 2.1rem;
+            font-weight: 900;
+            letter-spacing: -0.02em;
+            color: #FFFFFF;
+            margin-bottom: 0.35rem;
+        }
+
+        .reg-header p {
+            font-size: 0.92rem;
+            color: #94A3B8;
+        }
+
+        /* Form Grid */
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1.25rem;
+        }
+
+        .col-full {
+            grid-column: span 2;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.45rem;
+        }
+
+        .form-label {
+            font-size: 0.82rem;
+            font-weight: 700;
+            color: #CBD5E1;
+            display: flex;
+            align-items: center;
+            gap: 0.45rem;
+        }
+
+        .form-label span.req {
+            color: #F43F5E;
+        }
+
+        .input-box {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .input-box i.input-icon {
+            position: absolute;
+            left: 1rem;
+            font-size: 0.95rem;
+            color: #64748B;
+            pointer-events: none;
+        }
+
+        .form-input, .form-select {
+            width: 100%;
+            padding: 0.85rem 1rem 0.85rem 2.65rem;
+            background: rgba(30, 41, 59, 0.7);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 12px;
+            font-size: 0.92rem;
+            color: #FFFFFF;
+            outline: none;
+            transition: all 0.25s ease;
+        }
+
+        .form-select {
+            appearance: none;
+            -webkit-appearance: none;
+            cursor: pointer;
+        }
+
+        .form-select option {
+            background: #0F172A;
+            color: #F8FAFC;
+        }
+
+        .form-input:focus, .form-select:focus {
+            background: rgba(30, 41, 59, 0.9);
+            border-color: #EC4899;
+            box-shadow: 0 0 0 4px rgba(236, 72, 153, 0.25);
+        }
+
+        .btn-submit-reg {
+            width: 100%;
+            padding: 1rem 1.75rem;
+            background: linear-gradient(135deg, #EC4899, #8B5CF6);
+            border: none;
+            border-radius: 14px;
+            font-size: 1rem;
+            font-weight: 800;
+            color: #FFFFFF;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.65rem;
+            box-shadow: 0 6px 20px rgba(236, 72, 153, 0.35);
+            transition: all 0.25s ease;
+            margin-top: 1.5rem;
+        }
+
+        .btn-submit-reg:hover {
+            filter: brightness(1.12);
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(236, 72, 153, 0.45);
+        }
+
+        .login-redirect-row {
+            text-align: center;
+            margin-top: 1.5rem;
+            font-size: 0.9rem;
+            color: #94A3B8;
+        }
+
+        .login-redirect-row a {
+            color: #EC4899;
+            font-weight: 700;
+            text-decoration: none;
+        }
+
+        .login-redirect-row a:hover {
+            text-decoration: underline;
+        }
+
+        /* Toast Alert */
+        .toast-container {
+            margin-bottom: 1.5rem;
+        }
+
+        .toast-alert {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            padding: 0.85rem 1.15rem;
+            border-radius: 12px;
+            font-size: 0.88rem;
+            font-weight: 600;
+            backdrop-filter: blur(12px);
+        }
+
+        .toast-warning { background: rgba(245, 158, 11, 0.25); border: 1px solid rgba(245, 158, 11, 0.4); color: #FDE68A; }
+        .toast-danger { background: rgba(239, 68, 68, 0.25); border: 1px solid rgba(239, 68, 68, 0.4); color: #FCA5A5; }
+        .toast-success { background: rgba(16, 185, 129, 0.25); border: 1px solid rgba(16, 185, 129, 0.4); color: #A7F3D0; }
+
+        @keyframes zoomIn {
+            from { opacity: 0; transform: scale(0.96); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        @media (max-width: 640px) {
+            .form-grid {
+                grid-template-columns: 1fr;
+            }
+            .col-full {
+                grid-column: span 1;
+            }
+            .reg-card {
+                padding: 1.75rem 1.25rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="reg-container">
+        
+        <div class="reg-card">
+            
+            <div class="top-nav-row">
+                <a href="{{ url_for('unified_login') }}" class="back-link">
+                    <i class="fa-solid fa-arrow-left"></i>
+                    <span>Back to Portal Login</span>
+                </a>
+                <div class="role-tag">
+                    <i class="fa-solid fa-graduation-cap"></i> Student Registration
+                </div>
+            </div>
+
+            <div class="reg-header">
+                <h1>Create Student Account</h1>
+                <p>Join ClubHub to explore clubs, volunteer for events, and build leadership credentials.</p>
+            </div>
+
+            <!-- Flash alerts -->
+            <div class="toast-container">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}
+                        {% for category, message in messages %}
+                            <div class="toast-alert toast-{{ category }}">
+                                <i class="fa-solid fa-circle-exclamation"></i>
+                                <div>{{ message }}</div>
+                            </div>
+                        {% endfor %}
+                    {% endif %}
+                {% endwith %}
+            </div>
+
+            <form action="{{ url_for('register') }}" method="POST" enctype="multipart/form-data">
+                <div class="form-grid">
+                    
+                    <!-- Full Name -->
+                    <div class="form-group col-full">
+                        <label class="form-label">
+                            <i class="fa-solid fa-user"></i> Full Name <span class="req">*</span>
+                        </label>
+                        <div class="input-box">
+                            <i class="fa-solid fa-user input-icon"></i>
+                            <input type="text" name="name" required class="form-input" placeholder="e.g. Aarav Sharma">
+                        </div>
+                    </div>
+
+                    <!-- College Email -->
+                    <div class="form-group">
+                        <label class="form-label">
+                            <i class="fa-solid fa-envelope"></i> College Email <span class="req">*</span>
+                        </label>
+                        <div class="input-box">
+                            <i class="fa-solid fa-envelope input-icon"></i>
+                            <input type="email" name="email" required class="form-input" placeholder="student@enggcollege.edu">
+                        </div>
+                    </div>
+
+                    <!-- Mobile Number -->
+                    <div class="form-group">
+                        <label class="form-label">
+                            <i class="fa-solid fa-phone"></i> Mobile Number <span class="req">*</span>
+                        </label>
+                        <div class="input-box">
+                            <i class="fa-solid fa-phone input-icon"></i>
+                            <input type="tel" name="phone" required class="form-input" placeholder="+91 98765 43210">
+                        </div>
+                    </div>
+
+                    <!-- Password -->
+                    <div class="form-group">
+                        <label class="form-label">
+                            <i class="fa-solid fa-lock"></i> Password <span class="req">*</span>
+                        </label>
+                        <div class="input-box">
+                            <i class="fa-solid fa-lock input-icon"></i>
+                            <input type="password" name="password" id="regPassword" required minlength="6" class="form-input" placeholder="Minimum 6 characters">
+                        </div>
+                    </div>
+
+                    <!-- Confirm Password -->
+                    <div class="form-group">
+                        <label class="form-label">
+                            <i class="fa-solid fa-shield-halved"></i> Confirm Password <span class="req">*</span>
+                        </label>
+                        <div class="input-box">
+                            <i class="fa-solid fa-shield-halved input-icon"></i>
+                            <input type="password" name="confirm_password" id="regConfirmPassword" required minlength="6" class="form-input" placeholder="Re-enter password">
+                        </div>
+                    </div>
+
+                    <!-- Student ID / PRN -->
+                    <div class="form-group">
+                        <label class="form-label">
+                            <i class="fa-solid fa-id-card"></i> Student ID / PRN Roll No <span class="req">*</span>
+                        </label>
+                        <div class="input-box">
+                            <i class="fa-solid fa-id-card input-icon"></i>
+                            <input type="text" name="roll_no" required class="form-input" placeholder="e.g. PRN2024CS1092">
+                        </div>
+                    </div>
+
+                    <!-- Department -->
+                    <div class="form-group">
+                        <label class="form-label">
+                            <i class="fa-solid fa-building-columns"></i> Department <span class="req">*</span>
+                        </label>
+                        <div class="input-box">
+                            <i class="fa-solid fa-building-columns input-icon"></i>
+                            <select name="department" required class="form-select">
+                                <option value="" disabled selected>Select Department</option>
+                                <option value="Computer Engineering">Computer Engineering</option>
+                                <option value="Information Technology">Information Technology</option>
+                                <option value="Electronics & Telecomm">Electronics & Telecomm</option>
+                                <option value="Mechanical Engineering">Mechanical Engineering</option>
+                                <option value="Artificial Intelligence & DS">Artificial Intelligence & DS</option>
+                                <option value="Civil Engineering">Civil Engineering</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Academic Year -->
+                    <div class="form-group">
+                        <label class="form-label">
+                            <i class="fa-solid fa-calendar"></i> Academic Year <span class="req">*</span>
+                        </label>
+                        <div class="input-box">
+                            <i class="fa-solid fa-calendar input-icon"></i>
+                            <select name="year" required class="form-select">
+                                <option value="" disabled selected>Select Academic Year</option>
+                                <option value="First Year">First Year (Eligible: Volunteer)</option>
+                                <option value="Second Year">Second Year (Eligible: Coordinator)</option>
+                                <option value="Third Year">Third Year (Eligible: Secretary)</option>
+                                <option value="Fourth Year">Fourth Year (Eligible: President)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Division -->
+                    <div class="form-group">
+                        <label class="form-label">
+                            <i class="fa-solid fa-layer-group"></i> Division <span class="req">*</span>
+                        </label>
+                        <div class="input-box">
+                            <i class="fa-solid fa-layer-group input-icon"></i>
+                            <input type="text" name="division" required class="form-input" value="A" placeholder="e.g. A / B / C">
+                        </div>
+                    </div>
+
+                    <!-- Profile Photo -->
+                    <div class="form-group">
+                        <label class="form-label">
+                            <i class="fa-solid fa-camera"></i> Profile Photo (Optional)
+                        </label>
+                        <div class="input-box">
+                            <input type="file" name="profile_pic" accept="image/*" class="form-input" style="padding-left: 1rem; font-size: 0.85rem; color: #94A3B8;">
+                        </div>
+                    </div>
+
+                    <!-- Resume (Optional Initially) -->
+                    <div class="form-group col-full">
+                        <label class="form-label">
+                            <i class="fa-solid fa-file-pdf"></i> Resume Upload (PDF / DOC — Optional Initially)
+                        </label>
+                        <div class="input-box">
+                            <input type="file" name="resume_file" accept=".pdf,.doc,.docx" class="form-input" style="padding-left: 1rem; font-size: 0.85rem; color: #94A3B8;">
+                        </div>
+                    </div>
+
+                </div>
+
+                <button type="submit" class="btn-submit-reg">
+                    <span>Create Student Account</span>
+                    <i class="fa-solid fa-arrow-right"></i>
+                </button>
+            </form>
+
+            <div class="login-redirect-row">
+                Already registered? <a href="{{ url_for('unified_login') }}">Sign In to Portal</a>
+            </div>
+
+        </div>
+
+    </div>
+
+</body>
+</html>

@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Applications - VIT Pune</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261207_v2">
+</head>
+<body style="margin: 0; background-color: #F4F7FB; color: #1E293B;">
+
+    <div class="vit-dashboard-layout">
+        <!-- SIDEBAR -->
+        <aside class="vit-sidebar">
+            <div class="vit-sidebar-brand">
+                <div class="vit-logo-badge">
+                    <i class="fa-solid fa-graduation-cap"></i>
+                </div>
+                <div class="vit-brand-text">
+                    <h2>VIT PUNE</h2>
+                    <p>Club System</p>
+                </div>
+            </div>
+
+            <ul class="vit-nav-menu">
+                <li class="vit-nav-item"><a href="{{ url_for('vit_dashboard') }}"><i class="fa-solid fa-gauge-high"></i><span>Dashboard</span></a></li>
+                <li class="vit-nav-item"><a href="{{ url_for('clubs') }}"><i class="fa-solid fa-compass"></i><span>Explore Clubs</span></a></li>
+                <li class="vit-nav-item"><a href="{{ url_for('student_applications') }}" class="active"><i class="fa-solid fa-file-lines"></i><span>My Applications</span></a></li>
+                <li class="vit-nav-item"><a href="{{ url_for('events') }}"><i class="fa-solid fa-calendar-days"></i><span>My Events</span></a></li>
+                <li class="vit-nav-item"><a href="{{ url_for('ai_recommendations') }}"><i class="fa-solid fa-wand-magic-sparkles"></i><span>AI Match</span></a></li>
+                <li class="vit-nav-item"><a href="{{ url_for('student_profile') }}"><i class="fa-solid fa-user-gear"></i><span>Profile</span></a></li>
+            </ul>
+
+            <div class="vit-sidebar-footer">
+                <a href="{{ url_for('vit_dashboard') }}" class="vit-action-pill" style="width: 100%; justify-content: center;">
+                    <i class="fa-solid fa-arrow-left"></i> Main Dashboard
+                </a>
+            </div>
+        </aside>
+
+        <!-- MAIN -->
+        <main class="vit-main-content">
+            <header class="vit-topbar">
+                <div>
+                    <h2 style="font-size: 1.25rem; font-weight: 800; margin: 0; color: #FFFFFF;">
+                        My Club Applications & Status Pipeline
+                    </h2>
+                    <span style="font-size: 0.8rem; color: #38BDF8;">
+                        Track your recruitment lifecycle from Draft &rarr; Interview &rarr; Final Selection & Digital ID
+                    </span>
+                </div>
+                <a href="{{ url_for('clubs') }}" class="vit-action-pill" style="background: #1D4ED8; color: #FFF;">
+                    <i class="fa-solid fa-plus"></i> Apply for More Clubs
+                </a>
+            </header>
+
+            <div class="vit-dashboard-body">
+                <div class="vit-section-card">
+                    <div class="vit-card-header">
+                        <h3><i class="fa-solid fa-timeline"></i> Submitted Applications ({{ applications|length }})</h3>
+                    </div>
+
+                    <div style="overflow-x: auto;">
+                        <table class="vit-table">
+                            <thead>
+                                <tr>
+                                    <th>Club Name</th>
+                                    <th>Category</th>
+                                    <th>Applied On</th>
+                                    <th>Current Lifecycle Status</th>
+                                    <th>Details / Pass</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for app in applications %}
+                                <tr>
+                                    <td>
+                                        <div style="display: flex; align-items: center; gap: 0.75rem;">
+                                            <div style="width: 36px; height: 36px; border-radius: 8px; background: rgba(56, 189, 248, 0.15); color: #38BDF8; display: flex; align-items: center; justify-content: center;">
+                                                <i class="fa-solid {{ app.club_icon }}"></i>
+                                            </div>
+                                            <div style="font-weight: 700; color: #FFFFFF;">{{ app.club_name }}</div>
+                                        </div>
+                                    </td>
+                                    <td><span style="font-size: 0.82rem; color: #94A3B8;">{{ app.club_category }}</span></td>
+                                    <td style="font-size: 0.85rem; color: #94A3B8;">{{ app.registered_at[:10] }}</td>
+                                    <td>
+                                        <span class="status-pill {% if app.status in ['Selected', 'Approved'] %}status-selected{% elif app.status == 'Interview Scheduled' %}status-interview{% elif app.status == 'Shortlisted' %}status-shortlisted{% else %}status-submitted{% endif %}">
+                                            {{ app.status }}
+                                        </span>
+                                        {% if app.interview_date %}
+                                        <div style="font-size: 0.75rem; color: #C084FC; margin-top: 0.25rem;">
+                                            <i class="fa-solid fa-calendar"></i> {{ app.interview_date }} at {{ app.interview_time }} ({{ app.interview_venue }})
+                                        </div>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if app.status in ['Selected', 'Approved'] %}
+                                        <a href="{{ url_for('digital_club_id', reg_id=app.id) }}" class="vit-action-pill" style="font-size: 0.78rem; padding: 0.35rem 0.75rem; background: #ECFDF5; color: #059669; border: 1px solid #A7F3D0;">
+                                            <i class="fa-solid fa-id-card"></i> View Digital ID
+                                        </a>
+                                        {% elif app.status in ['Shortlisted', 'Interview Scheduled'] %}
+                                        <a href="{{ url_for('view_book_slot', reg_id=app.id) }}" class="vit-action-pill" style="font-size: 0.78rem; padding: 0.35rem 0.75rem; background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE;">
+                                            <i class="fa-solid fa-calendar-check"></i> {% if app.interview_date %}Reschedule Slot{% else %}Book Interview Slot{% endif %}
+                                        </a>
+                                        {% else %}
+                                        <span style="font-size: 0.78rem; color: #64748B;">Under Evaluation</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% else %}
+                                <tr>
+                                    <td colspan="5" style="text-align: center; color: #94A3B8; padding: 2rem;">
+                                        You haven't submitted any club applications yet. <a href="{{ url_for('clubs') }}" style="color: #38BDF8;">Explore Clubs Now &rarr;</a>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+</body>
+</html>

@@ -1,0 +1,269 @@
+{% extends "base.html" %}
+
+{% block title %}Home - College Club Management System{% endblock %}
+
+{% block content %}
+<!-- Hero Section -->
+<section class="hero-section">
+    <div class="container hero-grid">
+        <div class="hero-text-content">
+            <span class="hero-tag">
+                <i class="fa-solid fa-sparkles"></i> Engineering Student Communities 2026
+            </span>
+            <h1 class="hero-title">
+                Unleash Your Passion in <span class="brand-gradient">Campus Clubs</span>
+            </h1>
+            <p class="hero-subtitle">
+                Discover technical innovations, hackathons, robotics, coding leagues, fine arts, music, dance, and campus sports. Connect with faculty mentors, lead teams, and make your college journey unforgettable.
+            </p>
+            <div class="hero-cta">
+                <a href="{{ url_for('clubs') }}" class="btn btn-primary btn-lg btn-glow">
+                    <i class="fa-solid fa-compass"></i> Explore All Clubs
+                </a>
+                <a href="{{ url_for('register') }}" class="btn btn-secondary btn-lg">
+                    <i class="fa-solid fa-id-badge"></i> Register For Club
+                </a>
+                {% if not student_logged_in and not admin_logged_in %}
+                <div class="hero-auth-pills" style="display: flex; gap: 0.75rem; width: 100%; margin-top: 0.5rem;">
+                    <a href="{{ url_for('login') }}" class="auth-pill user-pill">
+                        <i class="fa-solid fa-user-graduate"></i>
+                        <span>Student / User Login</span>
+                        <i class="fa-solid fa-arrow-right pill-arrow"></i>
+                    </a>
+                    <a href="{{ url_for('admin_login') }}" class="auth-pill admin-pill">
+                        <i class="fa-solid fa-shield-halved"></i>
+                        <span>Club Admin Login</span>
+                        <i class="fa-solid fa-arrow-right pill-arrow"></i>
+                    </a>
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- Stats Bar -->
+            <div class="hero-stats">
+                <div class="stat-item">
+                    <h3 class="stat-number" data-target="{{ stats.clubs }}">{{ stats.clubs }}+</h3>
+                    <p><i class="fa-solid fa-shapes" style="color: var(--secondary);"></i> Active Clubs</p>
+                </div>
+                <div class="stat-item">
+                    <h3 class="stat-number" data-target="{{ stats.students }}">{{ stats.students }}+</h3>
+                    <p><i class="fa-solid fa-user-graduate" style="color: var(--primary-light);"></i> Enrolled Students</p>
+                </div>
+                <div class="stat-item">
+                    <h3 class="stat-number" data-target="{{ stats.events }}">{{ stats.events }}+</h3>
+                    <p><i class="fa-solid fa-calendar-check" style="color: var(--accent);"></i> Live Events</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Hero Floating Visual & Interactive Showcase -->
+        <div class="hero-visual">
+            <div class="hero-glow-sphere"></div>
+            <div class="hero-glow-sphere secondary-glow"></div>
+            
+            <!-- Graphic Floating Badges -->
+            <div class="graphic-chip chip-top-right">
+                <i class="fa-solid fa-trophy" style="color: #fbbf24;"></i>
+                <span>20+ Active Clubs</span>
+            </div>
+            <div class="graphic-chip chip-bottom-left">
+                <i class="fa-solid fa-certificate" style="color: #34d399;"></i>
+                <span>Verified Selection</span>
+            </div>
+
+            <div class="hero-cards-stack">
+                <div class="float-card glass-glow-card">
+                    <div class="float-icon" style="background: linear-gradient(135deg, #0284c7, #2563eb);">
+                        <i class="fa-brands fa-microsoft"></i>
+                    </div>
+                    <div class="float-content">
+                        <div style="display: flex; align-items: center; justify-content: space-between;">
+                            <h4>Technical & Innovation</h4>
+                            <span class="live-pulse-badge"><span class="pulse-dot"></span>Recruiting</span>
+                        </div>
+                        <p>MLSC, TRF, Griffin, Catalyst & Reality Spectra</p>
+                    </div>
+                </div>
+
+                <div class="float-card glass-glow-card">
+                    <div class="float-icon" style="background: linear-gradient(135deg, #dc2626, #f97316);">
+                        <i class="fa-solid fa-car-side"></i>
+                    </div>
+                    <div class="float-content">
+                        <div style="display: flex; align-items: center; justify-content: space-between;">
+                            <h4>Engineering & Racing</h4>
+                            <span class="tag-metric"><i class="fa-solid fa-wrench"></i> SAE Formula</span>
+                        </div>
+                        <p>Veloce Racing & Advanced Prototyping Labs</p>
+                    </div>
+                </div>
+
+                <div class="float-card glass-glow-card">
+                    <div class="float-icon" style="background: linear-gradient(135deg, #7c3aed, #ec4899);">
+                        <i class="fa-solid fa-brain"></i>
+                    </div>
+                    <div class="float-content">
+                        <div style="display: flex; align-items: center; justify-content: space-between;">
+                            <h4>Skill & Development</h4>
+                            <span class="tag-metric"><i class="fa-solid fa-users-viewfinder"></i> Mentorship</span>
+                        </div>
+                        <p>Indus Connect, InnovSphere & Vishwa Conclave</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Featured Clubs Section -->
+<section class="section" style="background: rgba(17, 24, 39, 0.4); border-top: 1px solid var(--border-glass); border-bottom: 1px solid var(--border-glass);">
+    <div class="container">
+        <div class="section-header">
+            <span class="section-tag">Explore Opportunities</span>
+            <h2 class="section-title">Featured College Clubs</h2>
+            <p class="section-desc">Join vibrant societies guided by experienced faculty and enthusiastic student leaders.</p>
+        </div>
+
+        <div class="clubs-grid">
+            {% for club in featured_clubs %}
+            <div class="club-card">
+                <div class="club-card-banner" style="background-image: url('{{ club.image_url }}');">
+                    <div class="club-card-overlay"></div>
+                    <span class="badge badge-purple club-card-badge">
+                        <i class="fa-solid fa-tag"></i> {{ club.category.split('&')[0] }}
+                    </span>
+                    <div class="club-card-icon-wrap">
+                        <i class="fa-solid {{ club.icon }}"></i>
+                    </div>
+                </div>
+
+                <div class="club-card-body">
+                    <h3 class="club-card-title">{{ club.name }}</h3>
+                    <p class="club-card-desc">{{ club.description }}</p>
+
+                    <div class="club-coordinators">
+                        <div class="coordinator-row">
+                            <i class="fa-solid fa-user-tie"></i>
+                            <div>Faculty: <strong>{{ club.faculty_coordinator.split('(')[0] }}</strong></div>
+                        </div>
+                        <div class="coordinator-row">
+                            <i class="fa-solid fa-id-badge"></i>
+                            <div>Lead: <strong>{{ club.student_coordinator.split('(')[0] }}</strong></div>
+                        </div>
+                    </div>
+
+                    <div class="club-card-footer">
+                        <a href="{{ url_for('club_details', club_id=club.id) }}" class="btn btn-secondary btn-sm">
+                            <i class="fa-solid fa-circle-info"></i> View Details
+                        </a>
+                        {% if student_logged_in %}
+                            <form action="{{ url_for('join_club', club_id=club.id) }}" method="POST" style="flex: 1;">
+                                <button type="submit" class="btn btn-primary btn-sm btn-glow" style="width: 100%;">
+                                    <i class="fa-solid fa-plus"></i> Join Club
+                                </button>
+                            </form>
+                        {% else %}
+                            <a href="{{ url_for('register', club_id=club.id) }}" class="btn btn-primary btn-sm btn-glow">
+                                <i class="fa-solid fa-plus"></i> Join Club
+                            </a>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <div style="text-align: center; margin-top: 3rem;">
+            <a href="{{ url_for('clubs') }}" class="btn btn-outline btn-lg">
+                View All College Clubs <i class="fa-solid fa-arrow-right"></i>
+            </a>
+        </div>
+    </div>
+</section>
+
+<!-- Upcoming Events Section -->
+<section class="section">
+    <div class="container">
+        <div class="section-header">
+            <span class="section-tag">Campus Happenings</span>
+            <h2 class="section-title">Upcoming Club Events</h2>
+            <p class="section-desc">Mark your calendars for upcoming technical competitions, workshops, bootcamps, and fests.</p>
+        </div>
+
+        <div class="events-grid">
+            {% for event in upcoming_events %}
+            <div class="event-card">
+                <div class="event-meta-top">
+                    <div class="event-date-chip">
+                        <i class="fa-regular fa-calendar-days"></i> {{ event.date }}
+                    </div>
+                    <span class="badge badge-cyan">
+                        <i class="fa-solid {{ event.club_icon }}"></i> {{ event.club_name }}
+                    </span>
+                </div>
+
+                <h3 class="event-title">{{ event.title }}</h3>
+                <p class="event-desc">{{ event.description }}</p>
+
+                <div class="event-details-list">
+                    <div class="event-detail-item">
+                        <i class="fa-regular fa-clock"></i>
+                        <div>Time: <span>{{ event.time }}</span></div>
+                    </div>
+                    <div class="event-detail-item">
+                        <i class="fa-solid fa-location-dot"></i>
+                        <div>Venue: <span>{{ event.venue }}</span></div>
+                    </div>
+                    {% if event.speaker %}
+                    <div class="event-detail-item">
+                        <i class="fa-solid fa-microphone"></i>
+                        <div>Lead/Speaker: <span>{{ event.speaker }}</span></div>
+                    </div>
+                    {% endif %}
+                </div>
+
+                <div style="margin-top: auto;">
+                    {% if student_logged_in %}
+                        <form action="{{ url_for('register_event', event_id=event.id) }}" method="POST">
+                            <button type="submit" class="btn btn-primary btn-glow" style="width: 100%;">
+                                <i class="fa-solid fa-ticket"></i> Register for Event
+                            </button>
+                        </form>
+                    {% else %}
+                        <a href="{{ url_for('login', next=url_for('events')) }}" class="btn btn-primary btn-glow" style="width: 100%;">
+                            <i class="fa-solid fa-ticket"></i> Register for Event
+                        </a>
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <div style="text-align: center; margin-top: 3rem;">
+            <a href="{{ url_for('events') }}" class="btn btn-outline btn-lg">
+                Browse Full Event Calendar <i class="fa-solid fa-arrow-right"></i>
+            </a>
+        </div>
+    </div>
+</section>
+
+<!-- Call to action Banner -->
+<section style="padding: 3rem 0 5rem;">
+    <div class="container">
+        <div class="glass-card" style="padding: 3.5rem 2rem; text-align: center; background: radial-gradient(circle at center, rgba(124, 58, 237, 0.25) 0%, rgba(19, 24, 44, 0.9) 100%); border-color: var(--border-glow);">
+            <h2 style="font-size: 2.2rem; font-weight: 800; margin-bottom: 1rem;">Ready to enhance your campus experience?</h2>
+            <p style="color: var(--text-secondary); max-width: 600px; margin: 0 auto 2rem; font-size: 1.05rem;">
+                Connect with mentors, build real projects, participate in national competitions, and earn certificates of merit.
+            </p>
+            <div style="display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap;">
+                <a href="{{ url_for('register') }}" class="btn btn-primary btn-lg btn-glow">
+                    <i class="fa-solid fa-user-plus"></i> Register for a Club Today
+                </a>
+                <a href="{{ url_for('clubs') }}" class="btn btn-secondary btn-lg">
+                    <i class="fa-solid fa-magnifying-glass"></i> Explore All Clubs
+                </a>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

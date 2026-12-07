@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Audit Logs &amp; Governance History - Faculty Admin</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261207_v2">
+    <style>
+        .fa-table { width: 100%; border-collapse: separate; border-spacing: 0; }
+        .fa-table th { background: #F8FAFC; color: #475569; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; padding: 0.8rem 1rem; border-bottom: 1px solid #E2E8F0; text-align: left; }
+        .fa-table td { padding: 0.85rem 1rem; border-bottom: 1px solid #F1F5F9; font-size: 0.83rem; vertical-align: middle; }
+    </style>
+</head>
+<body style="margin: 0; background-color: #F8FAFC; color: #1E293B; font-family: 'Plus Jakarta Sans', sans-serif;">
+    <div style="display: flex; min-height: 100vh;">
+        {% include 'components/faculty_sidebar.html' %}
+        <main style="flex: 1; min-width: 0; overflow-y: auto;">
+            {% set page_breadcrumb = 'Audit Logs' %}
+            {% set page_title = 'Immutable Administrative Audit Logs' %}
+            {% set page_subtitle = 'Tamper-protected institutional ledger tracking club approvals, appointments, overrides, and configuration updates.' %}
+            {% include 'components/faculty_topbar.html' %}
+
+            <div style="padding: 2rem;">
+                <div style="background:#FFF;border:1px solid #E2E8F0;border-radius:16px;padding:1.15rem;margin-bottom:1.5rem;">
+                    <form method="GET" action="{{ url_for('admin_audit_logs') }}" style="display:flex;gap:0.65rem;flex-wrap:wrap;">
+                        <input type="text" name="q" value="{{ search_q }}" placeholder="Search actor, details, action..." style="flex:1;min-width:200px;padding:0.6rem;border-radius:10px;border:1px solid #CBD5E1;">
+                        <select name="role" style="padding:0.6rem;border-radius:10px;border:1px solid #CBD5E1;">
+                            <option value="all">All Roles</option>
+                            {% for r in roles %}<option value="{{ r }}" {{ 'selected' if role_filter==r else '' }}>{{ r }}</option>{% endfor %}
+                        </select>
+                        <input type="text" name="action" value="{{ action_filter }}" placeholder="Action type..." style="padding:0.6rem;border-radius:10px;border:1px solid #CBD5E1;">
+                        <button type="submit" style="background:#0F172A;color:#FFF;border:none;padding:0.6rem 1.1rem;border-radius:10px;font-weight:700;cursor:pointer;">Filter Logs</button>
+                    </form>
+                </div>
+
+                <div style="background:#FFF;border:1px solid #E2E8F0;border-radius:16px;overflow:hidden;">
+                    <div style="overflow-x:auto;">
+                        <table class="fa-table">
+                            <thead><tr><th>ID</th><th>Timestamp</th><th>Actor &amp; Role</th><th>Action</th><th>Related Club</th><th>Details / Diff</th></tr></thead>
+                            <tbody>
+                                {% for l in logs %}
+                                <tr>
+                                    <td><code>#{{ l.id }}</code></td>
+                                    <td style="font-size:0.76rem;color:#64748B;">{{ l.timestamp }}</td>
+                                    <td><strong>{{ l.actor_name }}</strong><br><small style="color:#1D4ED8;">{{ l.actor_role }}</small></td>
+                                    <td><span style="background:#EFF6FF;color:#1D4ED8;padding:0.2rem 0.55rem;border-radius:6px;font-size:0.74rem;font-weight:700;">{{ l.action }}</span></td>
+                                    <td>{{ l.club_name or '-' }}</td>
+                                    <td>
+                                        {{ l.details }}
+                                        {% if l.previous_value or l.new_value %}
+                                        <div style="font-size:0.72rem;color:#64748B;margin-top:0.2rem;">{{ l.previous_value or 'None' }} &rarr; <strong>{{ l.new_value or '-' }}</strong></div>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    <div style="padding:1rem;display:flex;justify-content:space-between;align-items:center;border-top:1px solid #E2E8F0;font-size:0.82rem;">
+                        <span>Page {{ page }} of {{ total_pages }} ({{ total_count }} audit entries)</span>
+                        <div style="display:flex;gap:0.4rem;">
+                            {% if page > 1 %}<a href="{{ url_for('admin_audit_logs', page=page-1, q=search_q, role=role_filter, action=action_filter) }}" style="padding:0.35rem 0.75rem;border:1px solid #CBD5E1;border-radius:8px;text-decoration:none;">Prev</a>{% endif %}
+                            {% if page < total_pages %}<a href="{{ url_for('admin_audit_logs', page=page+1, q=search_q, role=role_filter, action=action_filter) }}" style="padding:0.35rem 0.75rem;border:1px solid #CBD5E1;border-radius:8px;text-decoration:none;">Next</a>{% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+</body>
+</html>

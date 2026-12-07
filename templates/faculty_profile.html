@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Profile - Faculty Admin</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261207_v2">
+</head>
+<body style="margin: 0; background-color: #F8FAFC; color: #1E293B; font-family: 'Plus Jakarta Sans', sans-serif;">
+    <div style="display: flex; min-height: 100vh;">
+        {% include 'components/faculty_sidebar.html' %}
+        <main style="flex: 1; min-width: 0; overflow-y: auto;">
+            {% set page_breadcrumb = 'My Profile' %}
+            {% set page_title = 'Faculty Super Admin Profile &amp; Security' %}
+            {% set page_subtitle = 'Manage your institutional contact details and account password.' %}
+            {% include 'components/faculty_topbar.html' %}
+
+            <div style="padding: 2rem; max-width: 900px; display: grid; grid-template-columns: 1.2fr 1fr; gap: 1.5rem;">
+                <div style="grid-column: span 2;">
+                    {% with messages = get_flashed_messages(with_categories=true) %}
+                      {% if messages %}{% for category, message in messages %}
+                        <div style="padding: 1rem 1.25rem; border-radius: 12px; font-weight: 600;
+                          {% if category=='success' %}background:#DCFCE7;color:#15803D;border:1px solid #BBF7D0;
+                          {% else %}background:#FEE2E2;color:#B91C1C;border:1px solid #FECACA;{% endif %}">{{ message }}</div>
+                      {% endfor %}{% endif %}
+                    {% endwith %}
+                </div>
+
+                <!-- PROFILE FORM -->
+                <div style="background:#FFF;border:1px solid #E2E8F0;border-radius:16px;padding:1.75rem;">
+                    <h3 style="margin:0 0 1.25rem 0;font-weight:800;">Administrative Details</h3>
+                    <form method="POST" action="{{ url_for('admin_profile') }}" style="display:flex;flex-direction:column;gap:0.95rem;">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <div>
+                            <label style="display:block;font-size:0.78rem;font-weight:700;margin-bottom:0.25rem;">Full Name *</label>
+                            <input type="text" name="full_name" value="{{ admin.full_name }}" required style="width:100%;box-sizing:border-box;padding:0.7rem;border-radius:10px;border:1px solid #CBD5E1;">
+                        </div>
+                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;">
+                            <div>
+                                <label style="display:block;font-size:0.78rem;font-weight:700;margin-bottom:0.25rem;">Faculty ID</label>
+                                <input type="text" name="faculty_id" value="{{ admin.faculty_id or '' }}" style="width:100%;box-sizing:border-box;padding:0.7rem;border-radius:10px;border:1px solid #CBD5E1;">
+                            </div>
+                            <div>
+                                <label style="display:block;font-size:0.78rem;font-weight:700;margin-bottom:0.25rem;">Designation</label>
+                                <input type="text" name="designation" value="{{ admin.designation or '' }}" style="width:100%;box-sizing:border-box;padding:0.7rem;border-radius:10px;border:1px solid #CBD5E1;">
+                            </div>
+                        </div>
+                        <div>
+                            <label style="display:block;font-size:0.78rem;font-weight:700;margin-bottom:0.25rem;">Department</label>
+                            <input type="text" name="department" value="{{ admin.department or '' }}" style="width:100%;box-sizing:border-box;padding:0.7rem;border-radius:10px;border:1px solid #CBD5E1;">
+                        </div>
+                        <div>
+                            <label style="display:block;font-size:0.78rem;font-weight:700;margin-bottom:0.25rem;">Official Email *</label>
+                            <input type="email" name="email" value="{{ admin.email }}" required style="width:100%;box-sizing:border-box;padding:0.7rem;border-radius:10px;border:1px solid #CBD5E1;">
+                        </div>
+                        <div>
+                            <label style="display:block;font-size:0.78rem;font-weight:700;margin-bottom:0.25rem;">Contact Number</label>
+                            <input type="text" name="phone" value="{{ admin.phone or '' }}" style="width:100%;box-sizing:border-box;padding:0.7rem;border-radius:10px;border:1px solid #CBD5E1;">
+                        </div>
+                        <button type="submit" style="background:#1D4ED8;color:#FFF;border:none;padding:0.75rem;border-radius:10px;font-weight:700;cursor:pointer;">Save Profile Changes</button>
+                    </form>
+                </div>
+
+                <!-- PASSWORD CHANGE -->
+                <div style="background:#FFF;border:1px solid #E2E8F0;border-radius:16px;padding:1.75rem;height:fit-content;">
+                    <h3 style="margin:0 0 1.25rem 0;font-weight:800;">Change Password</h3>
+                    <form method="POST" action="{{ url_for('admin_change_password') }}" style="display:flex;flex-direction:column;gap:0.95rem;">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="password" name="current_password" placeholder="Current Password *" required style="padding:0.7rem;border-radius:10px;border:1px solid #CBD5E1;">
+                        <input type="password" name="new_password" placeholder="New Password (min 6 chars) *" required style="padding:0.7rem;border-radius:10px;border:1px solid #CBD5E1;">
+                        <input type="password" name="confirm_password" placeholder="Confirm New Password *" required style="padding:0.7rem;border-radius:10px;border:1px solid #CBD5E1;">
+                        <button type="submit" style="background:#0F172A;color:#FFF;border:none;padding:0.75rem;border-radius:10px;font-weight:700;cursor:pointer;">Update Password</button>
+                    </form>
+                    <div style="margin-top:1.25rem;padding-top:1rem;border-top:1px solid #F1F5F9;font-size:0.78rem;color:#64748B;">
+                        <div><strong>Role:</strong> {{ admin.role }} (Locked)</div>
+                        <div><strong>Status:</strong> {{ admin.status }}</div>
+                        <div><strong>Last Login:</strong> {{ admin.last_login or 'Current Session' }}</div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+</body>
+</html>

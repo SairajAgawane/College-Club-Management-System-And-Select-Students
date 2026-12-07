@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interview Voting Results - {{ club['name'] }} - VIT Club Hub</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261207_v2">
+</head>
+<body style="margin: 0; background-color: #F8FAFC; color: #1E293B; font-family: 'Plus Jakarta Sans', sans-serif;">
+    <div class="vit-dashboard-layout">
+        {% include 'components/coordinator_sidebar.html' %}
+
+        <main class="vit-main-content">
+            <header class="vit-topbar" style="background: #FFFFFF; border-bottom: 1px solid #E2E8F0; padding: 1.25rem 2rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;">
+                <div>
+                    <h2 style="font-size: 1.35rem; font-weight: 800; margin: 0; color: #0F172A;">Interview Voting Results &amp; Manual Schedule Publication</h2>
+                    <span style="font-size: 0.84rem; color: #64748B;">Review student votes &amp; availability confirmations. Click <strong>Publish Final Interview Schedule</strong> only when you are ready to finalize.</span>
+                </div>
+                <a href="{{ url_for('coordinator_interview_scheduling') }}" style="background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE; padding: 0.6rem 1.15rem; border-radius: 10px; font-weight: 700; font-size: 0.84rem; text-decoration: none;">
+                    Manage Slot Options
+                </a>
+            </header>
+
+            <div class="vit-dashboard-body" style="padding: 2rem;">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}
+                        {% for category, message in messages %}
+                        <div style="margin-bottom: 1.25rem; border-radius: 12px; padding: 0.9rem 1.2rem; font-weight: 600; background: {% if category == 'success' %}#DCFCE7; color: #166534; border: 1px solid #BBF7D0;{% elif category == 'danger' %}#FEE2E2; color: #991B1B; border: 1px solid #FECACA;{% else %}#EFF6FF; color: #1E40AF; border: 1px solid #BFDBFE;{% endif %}">
+                            {{ message }}
+                        </div>
+                        {% endfor %}
+                    {% endif %}
+                {% endwith %}
+
+                <!-- Vote Summary Per Slot -->
+                <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 1.25rem; margin-bottom: 2rem;">
+                    {% for s in slots %}
+                    {% set is_top = (max_votes > 0 and s['available_count'] == max_votes) %}
+                    <div style="background: #FFFFFF; border: 2px solid {% if s['is_final_selected'] %}#16A34A{% elif is_top %}#2563EB{% else %}#E2E8F0{% endif %}; border-radius: 18px; padding: 1.4rem; display: flex; flex-direction: column; justify-content: space-between;">
+                        <div>
+                            <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; flex-wrap: wrap;">
+                                {% if s['is_final_selected'] %}
+                                <span style="background: #DCFCE7; color: #166534; font-size: 0.74rem; font-weight: 800; padding: 0.28rem 0.75rem; border-radius: 999px;"><i class="fa-solid fa-check-double"></i> FINAL PUBLISHED SCHEDULE</span>
+                                {% elif is_top %}
+                                <span style="background: #DBEAFE; color: #1D4ED8; font-size: 0.74rem; font-weight: 800; padding: 0.28rem 0.75rem; border-radius: 999px;"><i class="fa-solid fa-star"></i> MOST PREFERRED SLOT</span>
+                                {% else %}
+                                <span style="background: #F1F5F9; color: #475569; font-size: 0.74rem; font-weight: 700; padding: 0.28rem 0.75rem; border-radius: 999px;">Proposed Option</span>
+                                {% endif %}
+                            </div>
+
+                            <h3 style="margin: 0 0 0.35rem 0; font-size: 1.1rem; font-weight: 800; color: #0F172A;">{{ s['slot_date'] }} | {{ s['slot_time'] }}</h3>
+                            <div style="font-size: 0.83rem; color: #475569; margin-bottom: 1rem;">{{ s['interview_mode'] }} &bull; {{ s['location'] }}</div>
+
+                            <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 12px; padding: 0.75rem; text-align: center; margin-bottom: 1rem;">
+                                <div>
+                                    <div style="font-size: 1.25rem; font-weight: 800; color: #2563EB;">{{ s['total_votes'] }}</div>
+                                    <div style="font-size: 0.7rem; color: #64748B; font-weight: 700;">Total Votes</div>
+                                </div>
+                                <div>
+                                    <div style="font-size: 1.25rem; font-weight: 800; color: #16A34A;">{{ s['available_count'] }}</div>
+                                    <div style="font-size: 0.7rem; color: #64748B; font-weight: 700;">Available</div>
+                                </div>
+                                <div>
+                                    <div style="font-size: 1.25rem; font-weight: 800; color: #DC2626;">{{ s['not_available_count'] }}</div>
+                                    <div style="font-size: 0.7rem; color: #64748B; font-weight: 700;">Unavailable</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <form method="POST" action="{{ url_for('coordinator_finalize_interview_slot', slot_id=s['id']) }}">
+                            <button type="submit" style="width: 100%; background: {% if s['is_final_selected'] %}#16A34A{% else %}#2563EB{% endif %}; color: #FFF; border: none; padding: 0.72rem 1rem; border-radius: 10px; font-weight: 800; font-size: 0.84rem; cursor: pointer;">
+                                {% if s['is_final_selected'] %}
+                                <i class="fa-solid fa-check"></i> Republish Final Schedule
+                                {% else %}
+                                <i class="fa-solid fa-bullhorn"></i> Publish Final Interview Schedule
+                                {% endif %}
+                            </button>
+                        </form>
+                    </div>
+                    {% else %}
+                    <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 16px; padding: 2rem; color: #64748B;">
+                        No interview slots created yet. Create slot options first in Interview Scheduling.
+                    </div>
+                    {% endfor %}
+                </div>
+
+                <!-- Individual Student Votes & Availability Table -->
+                <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 18px; padding: 1.5rem;">
+                    <h3 style="margin: 0 0 1rem 0; font-size: 1.08rem; font-weight: 800;">Student Availability Responses ({{ responses|length }})</h3>
+                    {% if responses %}
+                    <div style="overflow-x: auto;">
+                        <table style="width: 100%; border-collapse: collapse; font-size: 0.86rem;">
+                            <thead>
+                                <tr style="border-bottom: 2px solid #E2E8F0; text-align: left; color: #64748B; font-size: 0.75rem; text-transform: uppercase;">
+                                    <th style="padding: 0.7rem;">Student</th>
+                                    <th style="padding: 0.7rem;">App Code</th>
+                                    <th style="padding: 0.7rem;">Voted Slot</th>
+                                    <th style="padding: 0.7rem;">Availability</th>
+                                    <th style="padding: 0.7rem;">Student Note</th>
+                                    <th style="padding: 0.7rem;">Submitted At</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for resp in responses %}
+                                <tr style="border-bottom: 1px solid #F1F5F9;">
+                                    <td style="padding: 0.85rem 0.7rem;">
+                                        <div style="font-weight: 700;">{{ resp['student_name'] }}</div>
+                                        <div style="font-size: 0.75rem; color: #64748B;">{{ resp['roll_no'] }} &bull; {{ resp['department'] }}</div>
+                                    </td>
+                                    <td style="padding: 0.85rem 0.7rem; font-weight: 700; color: #1D4ED8;">{{ resp['application_code'] }}</td>
+                                    <td style="padding: 0.85rem 0.7rem;">{{ resp['slot_date'] }} ({{ resp['slot_time'] }})</td>
+                                    <td style="padding: 0.85rem 0.7rem;">
+                                        <span style="padding: 0.25rem 0.65rem; border-radius: 999px; font-size: 0.74rem; font-weight: 700; background: {% if resp['availability_status'] == 'Available' %}#DCFCE7; color: #166534;{% else %}#FEE2E2; color: #991B1B;{% endif %}">{{ resp['availability_status'] }}</span>
+                                    </td>
+                                    <td style="padding: 0.85rem 0.7rem; color: #475569;">{{ resp['student_note'] or '-' }}</td>
+                                    <td style="padding: 0.85rem 0.7rem; color: #64748B; font-size: 0.78rem;">{{ resp['updated_at'][:16] if resp['updated_at'] else '' }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <p style="color: #64748B; margin: 0;">No students have voted on interview slots yet.</p>
+                    {% endif %}
+                </div>
+            </div>
+        </main>
+    </div>
+</body>
+</html>

@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Club Management - Faculty Super Admin</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261207_v2">
+    <style>
+        .fa-table { width: 100%; border-collapse: separate; border-spacing: 0; }
+        .fa-table th { background: #F8FAFC; color: #475569; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; padding: 0.85rem 1rem; border-bottom: 1px solid #E2E8F0; text-align: left; }
+        .fa-table td { padding: 0.9rem 1rem; border-bottom: 1px solid #F1F5F9; font-size: 0.84rem; vertical-align: middle; }
+        .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.7); backdrop-filter: blur(8px); z-index: 1000; align-items: center; justify-content: center; padding: 1.5rem; }
+        .modal-card { background: #FFF; border-radius: 20px; width: 100%; max-width: 620px; max-height: 90vh; overflow-y: auto; padding: 2rem; box-shadow: 0 25px 60px rgba(0,0,0,0.3); }
+    </style>
+</head>
+<body style="margin: 0; background-color: #F8FAFC; color: #1E293B; font-family: 'Plus Jakarta Sans', sans-serif;">
+    <div style="display: flex; min-height: 100vh;">
+        {% include 'components/faculty_sidebar.html' %}
+        <main style="flex: 1; min-width: 0; overflow-y: auto;">
+            {% set page_breadcrumb = 'Club Management' %}
+            {% set page_title = 'College Club Directory & Governance' %}
+            {% set page_subtitle = 'Create, edit, approve, activate, deactivate, or archive registered college clubs.' %}
+            {% include 'components/faculty_topbar.html' %}
+
+            <div style="padding: 2rem;">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                  {% if messages %}{% for category, message in messages %}
+                    <div style="padding: 1rem 1.25rem; border-radius: 12px; margin-bottom: 1.25rem; font-weight: 600; font-size: 0.86rem; background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE;">{{ message }}</div>
+                  {% endfor %}{% endif %}
+                {% endwith %}
+
+                <div style="background: #FFF; border: 1px solid #E2E8F0; border-radius: 16px; padding: 1.25rem; margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+                    <form method="GET" action="{{ url_for('admin_clubs') }}" style="display: flex; gap: 0.65rem; flex-wrap: wrap; flex: 1;">
+                        <input type="text" name="q" value="{{ search_q }}" placeholder="Search club, faculty, description..." style="flex: 1; min-width: 200px; padding: 0.6rem 0.9rem; border-radius: 10px; border: 1px solid #CBD5E1;">
+                        <select name="category" style="padding: 0.6rem 0.9rem; border-radius: 10px; border: 1px solid #CBD5E1;">
+                            <option value="all">All Categories</option>
+                            {% for c in categories %}<option value="{{ c }}" {{ 'selected' if cat_filter == c else '' }}>{{ c }}</option>{% endfor %}
+                        </select>
+                        <select name="status" style="padding: 0.6rem 0.9rem; border-radius: 10px; border: 1px solid #CBD5E1;">
+                            <option value="all">All Statuses</option>
+                            {% for st in ['Verified Active', 'Pending Approval', 'Inactive', 'Archived', 'Rejected'] %}
+                            <option value="{{ st }}" {{ 'selected' if status_filter == st else '' }}>{{ st }}</option>
+                            {% endfor %}
+                        </select>
+                        <select name="sort" style="padding: 0.6rem 0.9rem; border-radius: 10px; border: 1px solid #CBD5E1;">
+                            <option value="name" {{ 'selected' if sort_by == 'name' else '' }}>Sort: Name</option>
+                            <option value="members" {{ 'selected' if sort_by == 'members' else '' }}>Sort: Members</option>
+                            <option value="newest" {{ 'selected' if sort_by == 'newest' else '' }}>Sort: Newest</option>
+                        </select>
+                        <button type="submit" style="background: #0F172A; color: #FFF; border: none; padding: 0.6rem 1.1rem; border-radius: 10px; font-weight: 700; cursor: pointer;">Apply</button>
+                    </form>
+                    <button type="button" onclick="document.getElementById('createClubModal').style.display='flex'" style="background: #1D4ED8; color: #FFF; border: none; padding: 0.65rem 1.25rem; border-radius: 10px; font-weight: 700; cursor: pointer;">
+                        <i class="fa-solid fa-plus"></i> Create New Club
+                    </button>
+                </div>
+
+                <div style="background: #FFF; border-radius: 16px; border: 1px solid #E2E8F0; overflow: hidden;">
+                    <div style="overflow-x: auto;">
+                        <table class="fa-table">
+                            <thead>
+                                <tr><th>Club</th><th>Category</th><th>Faculty In-charge</th><th>President</th><th>Members / Coords</th><th>Status</th><th>Actions</th></tr>
+                            </thead>
+                            <tbody>
+                                {% for c in clubs %}
+                                <tr>
+                                    <td>
+                                        <div style="display:flex;align-items:center;gap:0.75rem;">
+                                            <div style="width:36px;height:36px;border-radius:10px;background:#EFF6FF;color:#1D4ED8;display:flex;align-items:center;justify-content:center;"><i class="fa-solid {{ c.icon or 'fa-users' }}"></i></div>
+                                            <div>
+                                                <div style="font-weight:700;color:#0F172A;">{{ c.name }}</div>
+                                                <small style="color:#64748B;">Est. {{ c.established_year or '2020' }}</small>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td><span style="background:#F1F5F9;color:#334155;padding:0.2rem 0.55rem;border-radius:6px;font-size:0.74rem;font-weight:700;">{{ c.category }}</span></td>
+                                    <td style="font-size:0.8rem;">{{ c.faculty_coordinator }}</td>
+                                    <td style="font-weight:600;">{{ c.president_name.split('(')[0].strip() if c.president_name else 'Unassigned' }}</td>
+                                    <td><strong>{{ c.member_count }}</strong> Members<br><small style="color:#64748B;">{{ c.coord_count }} Coordinators</small></td>
+                                    <td><span style="background:{{ '#DCFCE7' if c.verification_status == 'Verified Active' else '#FEF3C7' }};color:{{ '#15803D' if c.verification_status == 'Verified Active' else '#B45309' }};padding:0.25rem 0.6rem;border-radius:9999px;font-size:0.72rem;font-weight:700;">{{ c.verification_status }}</span></td>
+                                    <td>
+                                        <div style="display:flex;gap:0.35rem;flex-wrap:wrap;">
+                                            <button type="button" onclick="openEditClub({{ c.id }}, '{{ c.name|replace("'", "") }}', '{{ c.category|replace("'", "") }}', '{{ c.faculty_coordinator|replace("'", "") }}', '{{ (c.meeting_schedule or '')|replace("'", "") }}', '{{ (c.email or '')|replace("'", "") }}')" style="background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE;padding:0.35rem 0.6rem;border-radius:6px;font-size:0.74rem;font-weight:700;cursor:pointer;">Edit</button>
+                                            <form method="POST" action="{{ url_for('admin_club_status', club_id=c.id) }}" style="display:inline;">
+                                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                                <select name="status" onchange="this.form.submit()" style="padding:0.3rem;border-radius:6px;border:1px solid #CBD5E1;font-size:0.74rem;">
+                                                    <option value="">Set Status...</option>
+                                                    <option value="Verified Active">Activate / Approve</option>
+                                                    <option value="Inactive">Deactivate</option>
+                                                    <option value="Archived">Archive</option>
+                                                    <option value="Rejected">Reject</option>
+                                                </select>
+                                            </form>
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    <!-- PAGINATION -->
+                    <div style="padding: 1rem 1.25rem; display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #E2E8F0; font-size: 0.82rem;">
+                        <span>Showing page {{ page }} of {{ total_pages }} ({{ total_count }} clubs)</span>
+                        <div style="display: flex; gap: 0.4rem;">
+                            {% if page > 1 %}<a href="{{ url_for('admin_clubs', page=page-1, q=search_q, category=cat_filter, status=status_filter, sort=sort_by) }}" style="padding:0.35rem 0.75rem;border:1px solid #CBD5E1;border-radius:8px;text-decoration:none;color:#0F172A;">Prev</a>{% endif %}
+                            {% if page < total_pages %}<a href="{{ url_for('admin_clubs', page=page+1, q=search_q, category=cat_filter, status=status_filter, sort=sort_by) }}" style="padding:0.35rem 0.75rem;border:1px solid #CBD5E1;border-radius:8px;text-decoration:none;color:#0F172A;">Next</a>{% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- CREATE CLUB MODAL -->
+    <div id="createClubModal" class="modal-overlay">
+        <div class="modal-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
+                <h3 style="margin:0;font-weight:800;">Create New Institutional Club</h3>
+                <button onclick="document.getElementById('createClubModal').style.display='none'" style="background:#F1F5F9;border:none;width:30px;height:30px;border-radius:50%;cursor:pointer;">&times;</button>
+            </div>
+            <form method="POST" action="{{ url_for('admin_create_club') }}" style="display:flex;flex-direction:column;gap:0.9rem;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="text" name="name" placeholder="Club Name *" required style="padding:0.7rem;border-radius:10px;border:1px solid #CBD5E1;">
+                <select name="category" style="padding:0.7rem;border-radius:10px;border:1px solid #CBD5E1;">
+                    <option value="Technical">Technical</option>
+                    <option value="Cultural, Arts, Literature & Media">Cultural, Arts, Literature &amp; Media</option>
+                    <option value="Sports & Outdoor Activities">Sports &amp; Outdoor Activities</option>
+                    <option value="Social Service & Community Development">Social Service &amp; Community Development</option>
+                    <option value="Entrepreneurship & Professional">Entrepreneurship &amp; Professional</option>
+                </select>
+                <textarea name="description" rows="3" placeholder="Club Mission & Activities *" required style="padding:0.7rem;border-radius:10px;border:1px solid #CBD5E1;font-family:inherit;"></textarea>
+                <input type="text" name="faculty_coordinator" placeholder="Faculty In-charge Name *" required style="padding:0.7rem;border-radius:10px;border:1px solid #CBD5E1;">
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.8rem;">
+                    <input type="email" name="email" placeholder="Official Club Email" style="padding:0.7rem;border-radius:10px;border:1px solid #CBD5E1;">
+                    <input type="text" name="established_year" value="2026" placeholder="Established Year" style="padding:0.7rem;border-radius:10px;border:1px solid #CBD5E1;">
+                </div>
+                <input type="text" name="meeting_schedule" placeholder="Meeting Schedule (e.g. Fridays 5 PM)" style="padding:0.7rem;border-radius:10px;border:1px solid #CBD5E1;">
+                <button type="submit" style="background:#1D4ED8;color:#FFF;border:none;padding:0.75rem;border-radius:10px;font-weight:700;cursor:pointer;">Create &amp; Activate Club</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- EDIT CLUB MODAL -->
+    <div id="editClubModal" class="modal-overlay">
+        <div class="modal-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
+                <h3 style="margin:0;font-weight:800;">Edit Club Details</h3>
+                <button onclick="document.getElementById('editClubModal').style.display='none'" style="background:#F1F5F9;border:none;width:30px;height:30px;border-radius:50%;cursor:pointer;">&times;</button>
+            </div>
+            <form id="editClubForm" method="POST" style="display:flex;flex-direction:column;gap:0.9rem;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="text" name="name" id="ecName" required style="padding:0.7rem;border-radius:10px;border:1px solid #CBD5E1;">
+                <input type="text" name="category" id="ecCat" required style="padding:0.7rem;border-radius:10px;border:1px solid #CBD5E1;">
+                <input type="text" name="faculty_coordinator" id="ecFac" required style="padding:0.7rem;border-radius:10px;border:1px solid #CBD5E1;">
+                <input type="text" name="meeting_schedule" id="ecSched" placeholder="Meeting Schedule" style="padding:0.7rem;border-radius:10px;border:1px solid #CBD5E1;">
+                <input type="email" name="email" id="ecEmail" placeholder="Official Email" style="padding:0.7rem;border-radius:10px;border:1px solid #CBD5E1;">
+                <button type="submit" style="background:#1D4ED8;color:#FFF;border:none;padding:0.75rem;border-radius:10px;font-weight:700;cursor:pointer;">Save Updates</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        function openEditClub(id, name, cat, fac, sched, email) {
+            document.getElementById('editClubForm').action = '/admin/clubs/' + id + '/edit';
+            document.getElementById('ecName').value = name;
+            document.getElementById('ecCat').value = cat;
+            document.getElementById('ecFac').value = fac;
+            document.getElementById('ecSched').value = sched;
+            document.getElementById('ecEmail').value = email;
+            document.getElementById('editClubModal').style.display = 'flex';
+        }
+    </script>
+</body>
+</html>

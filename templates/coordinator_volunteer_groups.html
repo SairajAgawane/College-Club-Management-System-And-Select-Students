@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Club Volunteer Groups - {{ club['name'] }} - VIT Club Hub</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261207_v2">
+</head>
+<body style="margin: 0; background-color: #F8FAFC; color: #1E293B; font-family: 'Plus Jakarta Sans', sans-serif;">
+    <div class="vit-dashboard-layout">
+        {% include 'components/coordinator_sidebar.html' %}
+
+        <main class="vit-main-content">
+            <header class="vit-topbar" style="background: #FFFFFF; border-bottom: 1px solid #E2E8F0; padding: 1.25rem 2rem;">
+                <h2 style="font-size: 1.35rem; font-weight: 800; margin: 0;">Club Volunteer Groups &amp; WhatsApp Invite QR</h2>
+                <span style="font-size: 0.84rem; color: #64748B;">Paste your club's official WhatsApp group invite link to generate a QR code exclusively for selected volunteers of {{ club['name'] }}.</span>
+            </header>
+
+            <div class="vit-dashboard-body" style="padding: 2rem;">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}{% for category, message in messages %}
+                        <div style="margin-bottom: 1.25rem; border-radius: 12px; padding: 0.9rem 1.2rem; font-weight: 600; background: #DCFCE7; color: #166534; border: 1px solid #BBF7D0;">{{ message }}</div>
+                    {% endfor %}{% endif %}
+                {% endwith %}
+
+                <!-- Assigned Club WhatsApp Group Card -->
+                <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 18px; padding: 1.65rem; margin-bottom: 1.75rem;">
+                    <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 1.5rem; align-items: center;">
+                        <div>
+                            <span style="background: #DCFCE7; color: #166534; font-size: 0.74rem; font-weight: 800; padding: 0.28rem 0.75rem; border-radius: 999px;">YOUR ASSIGNED CLUB VOLUNTEER GROUP</span>
+                            <h3 style="margin: 0.5rem 0 0.25rem 0; font-size: 1.3rem; font-weight: 800;">{{ club['name'] }} Volunteer Group</h3>
+                            <p style="margin: 0 0 1rem 0; font-size: 0.85rem; color: #475569;">Coordinator: <strong>{{ admin['full_name'] }}</strong> &bull; Total Selected Volunteers: <strong>{{ my_volunteers|length }}</strong></p>
+
+                            <form method="POST" action="{{ url_for('coordinator_volunteer_groups') }}" style="display: flex; flex-direction: column; gap: 0.75rem;">
+                                <label style="font-size: 0.8rem; font-weight: 700; color: #334155;">WhatsApp Group Invite Link (created in WhatsApp):</label>
+                                <div style="display: flex; gap: 0.65rem; flex-wrap: wrap;">
+                                    <input type="url" id="waLinkInput" name="whatsapp_link" value="{{ my_group['whatsapp_link'] if my_group and my_group['whatsapp_link'] else '' }}" required placeholder="https://chat.whatsapp.com/..." style="flex: 1; min-width: 240px; padding: 0.68rem 0.95rem; border: 1px solid #CBD5E1; border-radius: 10px; font-family: inherit;">
+                                    <button type="submit" style="background: #2563EB; color: #FFF; border: none; padding: 0.68rem 1.3rem; border-radius: 10px; font-weight: 800; cursor: pointer;">Save Link &amp; Generate QR</button>
+                                </div>
+                            </form>
+
+                            {% if my_group and my_group['whatsapp_link'] %}
+                            <div style="display: flex; gap: 0.65rem; margin-top: 0.85rem; flex-wrap: wrap;">
+                                <button type="button" onclick="navigator.clipboard.writeText(document.getElementById('waLinkInput').value); this.innerText='Copied!';" style="background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE; padding: 0.5rem 1rem; border-radius: 8px; font-weight: 700; font-size: 0.82rem; cursor: pointer;">
+                                    <i class="fa-regular fa-copy"></i> Copy Group Link
+                                </button>
+                                <a href="{{ my_group['whatsapp_link'] }}" target="_blank" style="background: #16A34A; color: #FFF; padding: 0.5rem 1rem; border-radius: 8px; font-weight: 700; font-size: 0.82rem; text-decoration: none;">
+                                    <i class="fa-brands fa-whatsapp"></i> Open WhatsApp
+                                </a>
+                            </div>
+                            {% endif %}
+                        </div>
+
+                        <div style="text-align: center; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 14px; padding: 1.15rem;">
+                            <div style="font-size: 0.78rem; font-weight: 800; color: #334155; margin-bottom: 0.6rem;">WhatsApp Group QR Code</div>
+                            {% if my_group and my_group['qr_code_path'] %}
+                            <img src="{{ url_for('static', filename=my_group['qr_code_path'].replace('static/', '', 1)) }}" alt="WhatsApp Group QR" style="width: 150px; height: 150px; border-radius: 10px; border: 1px solid #CBD5E1; background: #FFF;">
+                            <div style="font-size: 0.74rem; color: #16A34A; font-weight: 700; margin-top: 0.4rem;">Visible to selected volunteers of {{ club['name'] }}</div>
+                            {% else %}
+                            <div style="padding: 2rem 0.5rem; color: #94A3B8; font-size: 0.82rem;">Paste invite link &amp; click Save to generate QR code.</div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Selected Volunteers Inside Assigned Club Group -->
+                <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 18px; padding: 1.5rem; margin-bottom: 1.75rem;">
+                    <h3 style="margin: 0 0 1rem 0; font-size: 1.05rem; font-weight: 800;">{{ club['name'] }} Selected Volunteer Members ({{ my_volunteers|length }})</h3>
+                    {% if my_volunteers %}
+                    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0.9rem;">
+                        {% for v in my_volunteers %}
+                        <div style="border: 1px solid #E2E8F0; border-radius: 12px; padding: 0.9rem; display: flex; align-items: center; gap: 0.75rem; background: #F8FAFC;">
+                            <div style="width: 44px; height: 44px; border-radius: 50%; background: #EFF6FF; overflow: hidden; display: flex; align-items: center; justify-content: center; font-weight: 800; color: #1D4ED8; flex-shrink: 0;">
+                                {% if v['student_photo'] %}
+                                <img src="{{ url_for('static', filename=v['student_photo'].replace('static/', '', 1)) }}" alt="Photo" style="width:100%;height:100%;object-fit:cover;">
+                                {% else %}
+                                {{ v['student_name'][:2].upper() }}
+                                {% endif %}
+                            </div>
+                            <div style="font-size: 0.82rem;">
+                                <strong style="color: #0F172A;">{{ v['student_name'] }}</strong><br>
+                                <span style="color: #475569;">{{ v['prn_number'] }} &bull; {{ v['student_branch'] }}</span><br>
+                                <span style="color: #64748B;">{{ v['phone'] or '-' }} &bull; {{ (v['result_published_at']|string)[:10] }}</span>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <p style="color: #64748B; margin: 0;">No selected volunteers in {{ club['name'] }} yet.</p>
+                    {% endif %}
+                </div>
+
+                <!-- Separate Groups Directory Across Existing VIT Clubs -->
+                <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 18px; padding: 1.5rem;">
+                    <h3 style="margin: 0 0 1rem 0; font-size: 1.05rem; font-weight: 800;">All VIT Club Volunteer Groups Directory</h3>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 0.85rem;">
+                        {% for cg in all_club_groups %}
+                        <div style="border: 1px solid {% if cg['id'] == club['id'] %}#2563EB{% else %}#E2E8F0{% endif %}; border-radius: 12px; padding: 0.9rem; background: {% if cg['id'] == club['id'] %}#EFF6FF{% else %}#FFFFFF{% endif %};">
+                            <div style="font-weight: 800; font-size: 0.92rem; color: #0F172A;">{{ cg['name'] }}</div>
+                            <div style="font-size: 0.77rem; color: #64748B;">Coordinator: {{ cg['coordinator_name'] }}</div>
+                            <div style="font-size: 0.78rem; color: #16A34A; font-weight: 700; margin-top: 0.25rem;">Selected Volunteers: {{ cg['selected_count'] }}</div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+</body>
+</html>

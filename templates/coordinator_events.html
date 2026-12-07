@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Event Management - {{ club['name'] }} - VIT Club Hub</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261207_v2">
+    <style>
+        .fg { display: flex; flex-direction: column; gap: 0.35rem; margin-bottom: 0.85rem; }
+        .fg label { font-size: 0.78rem; font-weight: 700; color: #111827; }
+        .fg input, .fg select, .fg textarea { padding: 0.62rem 0.85rem; border: 1px solid #CBD5E1; border-radius: 10px; font-family: inherit; background: #FFF; }
+    </style>
+</head>
+<body>
+    <div class="vit-dashboard-layout">
+        {% include 'components/coordinator_sidebar.html' %}
+
+        <main class="vit-main-content">
+            <header class="vit-topbar" style="padding: 1.2rem 2rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+                <div>
+                    <h2 style="font-size: 1.35rem; font-weight: 800; margin: 0; color: #111827;">Event Management — {{ club['name'] }}</h2>
+                    <span style="font-size: 0.84rem; color: #64748B;">Create club events, edit/delete schedules, track approvals, and submit live progress updates.</span>
+                </div>
+                <span class="ds-badge ds-badge-secondary">{{ events|length }} Events</span>
+            </header>
+
+            <div style="padding: 2rem;">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}{% for category, message in messages %}
+                        <div class="ds-card" style="margin-bottom: 1.25rem; padding: 0.95rem 1.25rem; font-weight: 700; background: #DCFCE7; border-color: #BBF7D0; color: #16A34A;">{{ message }}</div>
+                    {% endfor %}{% endif %}
+                {% endwith %}
+
+                <!-- Create New Club Event Form -->
+                <div class="ds-card" style="margin-bottom: 1.75rem; border-top: 4px solid #4F46E5;">
+                    <h3 style="margin: 0 0 1rem 0; font-size: 1.08rem; font-weight: 800; color: #111827;"><i class="fa-solid fa-calendar-plus" style="color: #4F46E5;"></i> Create New Club Event</h3>
+                    <form method="POST" action="{{ url_for('coordinator_events') }}">
+                        <input type="hidden" name="action_type" value="create">
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 0.9rem;">
+                            <div class="fg"><label>Event Title *</label><input type="text" name="title" required placeholder="e.g. AI Hackathon 2026"></div>
+                            <div class="fg">
+                                <label>Category *</label>
+                                <select name="category" required>
+                                    <option value="Technical">Technical</option>
+                                    <option value="Cultural">Cultural</option>
+                                    <option value="Workshop">Workshop</option>
+                                    <option value="Sports">Sports</option>
+                                    <option value="Social Service">Social Service</option>
+                                </select>
+                            </div>
+                            <div class="fg"><label>Event Date *</label><input type="date" name="date" required></div>
+                            <div class="fg"><label>Time *</label><input type="text" name="time" value="10:00 AM" required></div>
+                            <div class="fg"><label>Venue *</label><input type="text" name="venue" required placeholder="VIT Main Auditorium"></div>
+                            <div class="fg"><label>Expected Participants</label><input type="number" name="expected_participants" value="100" min="10"></div>
+                        </div>
+                        <div class="fg"><label>Description</label><textarea name="description" rows="2" placeholder="Event overview, highlights, and volunteer tasks..."></textarea></div>
+                        <button type="submit" class="ds-btn ds-btn-primary"><i class="fa-solid fa-plus"></i> Create Event</button>
+                    </form>
+                </div>
+
+                <!-- Event Cards List -->
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 1.25rem;">
+                    {% for e in events %}
+                    <div class="ds-card ds-card-hover" style="border-left: 5px solid {{ '#16A34A' if (e['faculty_status'] or '') == 'Approved' else ('#DC2626' if (e['faculty_status'] or '') == 'Rejected' else '#2563EB') }};">
+                        <div style="display: flex; justify-content: space-between; align-items: start; gap: 0.6rem; margin-bottom: 0.55rem;">
+                            <span class="ds-badge ds-badge-accent">{{ e['category'] or 'Club Event' }}</span>
+                            <span class="ds-badge {{ 'ds-badge-success' if (e['faculty_status'] or '')=='Approved' else ('ds-badge-danger' if (e['faculty_status'] or '')=='Rejected' else 'ds-badge-warning') }}">{{ e['faculty_status'] or e['status'] or 'Pending Approval' }}</span>
+                        </div>
+                        <h3 style="margin: 0 0 0.35rem 0; font-size: 1.1rem; font-weight: 800; color: #111827;">{{ e['title'] }}</h3>
+                        <div style="font-size: 0.82rem; color: #475569; margin-bottom: 0.45rem;">
+                            <i class="fa-solid fa-calendar" style="color:#2563EB;"></i> {{ e['date'] }} &bull;
+                            <i class="fa-solid fa-clock" style="color:#4F46E5;"></i> {{ e['time'] or 'TBA' }} &bull;
+                            <i class="fa-solid fa-location-dot" style="color:#06B6D4;"></i> {{ e['venue'] }}
+                        </div>
+                        <p style="font-size: 0.84rem; color: #64748B; margin: 0 0 0.85rem 0;">{{ e['description'] or 'Scheduled club activity.' }}</p>
+
+                        <!-- Progress Report Form -->
+                        <form method="POST" action="{{ url_for('coordinator_events') }}" style="display:flex;gap:0.5rem;margin-bottom:0.75rem;flex-wrap:wrap;">
+                            <input type="hidden" name="action_type" value="progress">
+                            <input type="hidden" name="event_id" value="{{ e['id'] }}">
+                            <input type="text" name="progress_report" value="{{ e['progress_report'] or '' }}" placeholder="Preparation / volunteer progress..." style="flex:1;min-width:160px;padding:0.48rem 0.75rem;border:1px solid #CBD5E1;border-radius:8px;font-size:0.82rem;">
+                            <button type="submit" class="ds-btn ds-btn-primary" style="padding:0.48rem 0.85rem;">Update Progress</button>
+                        </form>
+
+                        <div style="display:flex;gap:0.5rem;padding-top:0.65rem;border-top:1px solid #F1F5F9;">
+                            <button type="button" onclick="var el=document.getElementById('ev_edit_{{ e['id'] }}'); el.style.display=el.style.display==='none'?'block':'none';" class="ds-btn ds-btn-outline" style="padding:0.42rem 0.8rem;"><i class="fa-solid fa-pen"></i> Edit</button>
+                            <form method="POST" action="{{ url_for('coordinator_delete_event', event_id=e['id']) }}" onsubmit="return confirm('Delete this event?');" style="display:inline;">
+                                <button type="submit" class="ds-btn ds-btn-danger" style="padding:0.42rem 0.8rem;"><i class="fa-solid fa-trash"></i> Delete</button>
+                            </form>
+                        </div>
+
+                        <form id="ev_edit_{{ e['id'] }}" method="POST" action="{{ url_for('coordinator_edit_event', event_id=e['id']) }}" style="display:none;margin-top:0.85rem;padding-top:0.85rem;border-top:1px dashed #CBD5E1;">
+                            <div class="fg"><label>Title</label><input type="text" name="title" value="{{ e['title'] }}" required></div>
+                            <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.5rem;">
+                                <div class="fg"><label>Category</label><input type="text" name="category" value="{{ e['category'] or 'Technical' }}"></div>
+                                <div class="fg"><label>Date</label><input type="date" name="date" value="{{ e['date'] }}" required></div>
+                                <div class="fg"><label>Time</label><input type="text" name="time" value="{{ e['time'] or '10:00 AM' }}"></div>
+                                <div class="fg"><label>Venue</label><input type="text" name="venue" value="{{ e['venue'] }}" required></div>
+                            </div>
+                            <div class="fg"><label>Description</label><textarea name="description" rows="2">{{ e['description'] or '' }}</textarea></div>
+                            <button type="submit" class="ds-btn ds-btn-success">Save Event Changes</button>
+                        </form>
+                    </div>
+                    {% else %}
+                    <div class="ds-card" style="padding:2.5rem;text-align:center;color:#64748B;">No club events created yet. Use the form above to add one!</div>
+                    {% endfor %}
+                </div>
+            </div>
+        </main>
+    </div>
+</body>
+</html>

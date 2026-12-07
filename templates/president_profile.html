@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Profile - Club President Console</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261207_v2">
+</head>
+<body style="margin: 0; background-color: #F8FAFC; color: #1E293B; font-family: 'Plus Jakarta Sans', sans-serif;">
+
+    <div class="vit-dashboard-layout" style="display: flex; min-height: 100vh;">
+        {% include 'components/president_sidebar.html' %}
+
+        <main class="vit-main-content" style="flex: 1; min-width: 0; overflow-y: auto;">
+            <header class="vit-topbar" style="background: #FFFFFF; border-bottom: 1px solid #E2E8F0; padding: 1.25rem 2rem; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100;">
+                <div>
+                    <h2 style="font-size: 1.35rem; font-weight: 800; margin: 0; color: #0F172A;">President Executive Profile</h2>
+                    <span style="font-size: 0.82rem; color: #64748B;">Update permitted personal details while preserving governance role boundaries.</span>
+                </div>
+            </header>
+
+            <div style="padding: 2rem; max-width: 820px;">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                  {% if messages %}
+                    {% for category, message in messages %}
+                      <div style="padding: 1rem 1.25rem; border-radius: 12px; margin-bottom: 1.5rem; font-size: 0.88rem; font-weight: 600; background: #DCFCE7; color: #15803D; border: 1px solid #BBF7D0;">
+                        {{ message }}
+                      </div>
+                    {% endfor %}
+                  {% endif %}
+                {% endwith %}
+
+                <div style="background: #FFFFFF; border-radius: 20px; border: 1px solid #E2E8F0; padding: 2rem;">
+                    <div style="display: flex; align-items: center; gap: 1.5rem; margin-bottom: 2rem; padding-bottom: 1.5rem; border-bottom: 1px solid #F1F5F9;">
+                        <div style="width: 78px; height: 78px; border-radius: 22px; background: linear-gradient(135deg, #1E3A8A, #3B82F6); color: #FFF; font-weight: 800; font-size: 1.85rem; display: flex; align-items: center; justify-content: center;">
+                            {{ admin.full_name[:2].upper() }}
+                        </div>
+                        <div>
+                            <h3 style="margin: 0; font-size: 1.35rem; font-weight: 800; color: #0F172A;">{{ admin.full_name }}</h3>
+                            <p style="margin: 0.25rem 0 0.5rem 0; font-size: 0.86rem; color: #1D4ED8; font-weight: 700;">
+                                <i class="fa-solid fa-award"></i> Club President &bull; {{ club.name if club else 'Coding Club' }}
+                            </p>
+                            <span style="background: #DCFCE7; color: #15803D; font-size: 0.74rem; font-weight: 700; padding: 0.25rem 0.65rem; border-radius: 9999px;">
+                                Appointed: {{ (admin.appointed_at|string)[:10] if admin.appointed_at else 'Active Term' }} &bull; Status: {{ admin.status }}
+                            </span>
+                        </div>
+                    </div>
+
+                    <form method="POST" action="{{ url_for('president_profile') }}" style="display: flex; flex-direction: column; gap: 1.15rem;">
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                            <div>
+                                <label style="display: block; font-size: 0.8rem; font-weight: 700; margin-bottom: 0.35rem;">Full Name *</label>
+                                <input type="text" name="full_name" value="{{ admin.full_name }}" required style="width: 100%; box-sizing: border-box; padding: 0.75rem; border-radius: 10px; border: 1px solid #CBD5E1;">
+                            </div>
+                            <div>
+                                <label style="display: block; font-size: 0.8rem; font-weight: 700; margin-bottom: 0.35rem;">PRN / Roll Number</label>
+                                <input type="text" name="roll_no" value="{{ admin.roll_no or '' }}" style="width: 100%; box-sizing: border-box; padding: 0.75rem; border-radius: 10px; border: 1px solid #CBD5E1;">
+                            </div>
+                        </div>
+
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                            <div>
+                                <label style="display: block; font-size: 0.8rem; font-weight: 700; margin-bottom: 0.35rem;">Email *</label>
+                                <input type="email" name="email" value="{{ admin.email }}" required style="width: 100%; box-sizing: border-box; padding: 0.75rem; border-radius: 10px; border: 1px solid #CBD5E1;">
+                            </div>
+                            <div>
+                                <label style="display: block; font-size: 0.8rem; font-weight: 700; margin-bottom: 0.35rem;">Phone Number</label>
+                                <input type="text" name="phone" value="{{ admin.phone or '' }}" style="width: 100%; box-sizing: border-box; padding: 0.75rem; border-radius: 10px; border: 1px solid #CBD5E1;">
+                            </div>
+                        </div>
+
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                            <div>
+                                <label style="display: block; font-size: 0.8rem; font-weight: 700; margin-bottom: 0.35rem;">Department</label>
+                                <input type="text" name="department" value="{{ admin.department or '' }}" style="width: 100%; box-sizing: border-box; padding: 0.75rem; border-radius: 10px; border: 1px solid #CBD5E1;">
+                            </div>
+                            <div>
+                                <label style="display: block; font-size: 0.8rem; font-weight: 700; margin-bottom: 0.35rem;">Academic Year</label>
+                                <input type="text" name="academic_year" value="{{ admin.academic_year or '' }}" style="width: 100%; box-sizing: border-box; padding: 0.75rem; border-radius: 10px; border: 1px solid #CBD5E1;">
+                            </div>
+                        </div>
+
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                            <div>
+                                <label style="display: block; font-size: 0.8rem; font-weight: 700; color: #64748B; margin-bottom: 0.35rem;">Designation (Locked)</label>
+                                <input type="text" value="{{ admin.role }}" disabled style="width: 100%; box-sizing: border-box; padding: 0.75rem; border-radius: 10px; border: 1px solid #E2E8F0; background: #F8FAFC; color: #64748B;">
+                            </div>
+                            <div>
+                                <label style="display: block; font-size: 0.8rem; font-weight: 700; color: #64748B; margin-bottom: 0.35rem;">Assigned Club (Locked)</label>
+                                <input type="text" value="{{ club.name if club else 'Coding Club' }}" disabled style="width: 100%; box-sizing: border-box; padding: 0.75rem; border-radius: 10px; border: 1px solid #E2E8F0; background: #F8FAFC; color: #64748B;">
+                            </div>
+                        </div>
+
+                        <div style="display: flex; justify-content: flex-end; margin-top: 0.5rem;">
+                            <button type="submit" style="background: #1D4ED8; color: #FFF; border: none; padding: 0.75rem 1.5rem; border-radius: 10px; font-weight: 700; cursor: pointer;">
+                                <i class="fa-solid fa-floppy-disk"></i> Save Personal Profile
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </main>
+    </div>
+</body>
+</html>

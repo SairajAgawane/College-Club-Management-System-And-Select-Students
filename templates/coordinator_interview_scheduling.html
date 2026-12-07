@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interview Scheduling - {{ club['name'] }} - VIT Club Hub</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261207_v2">
+    <style>
+        .fg { display: flex; flex-direction: column; gap: 0.35rem; margin-bottom: 0.85rem; }
+        .fg label { font-size: 0.78rem; font-weight: 700; color: #334155; }
+        .fg input, .fg select, .fg textarea { padding: 0.62rem 0.85rem; border: 1px solid #CBD5E1; border-radius: 10px; font-family: inherit; font-size: 0.86rem; background: #FFF; }
+    </style>
+</head>
+<body style="margin: 0; background-color: #F8FAFC; color: #1E293B; font-family: 'Plus Jakarta Sans', sans-serif;">
+    <div class="vit-dashboard-layout">
+        {% include 'components/coordinator_sidebar.html' %}
+
+        <main class="vit-main-content">
+            <header class="vit-topbar" style="background: #FFFFFF; border-bottom: 1px solid #E2E8F0; padding: 1.25rem 2rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;">
+                <div>
+                    <h2 style="font-size: 1.35rem; font-weight: 800; margin: 0; color: #0F172A;">Interview Slot Options &amp; Scheduling</h2>
+                    <span style="font-size: 0.84rem; color: #64748B;">Publish multiple interview date/time options so shortlisted students can vote &amp; confirm availability.</span>
+                </div>
+                <form method="POST" action="{{ url_for('coordinator_notify_shortlisted_for_voting') }}">
+                    <button type="submit" style="background: #16A34A; color: #FFF; border: none; padding: 0.7rem 1.25rem; border-radius: 10px; font-weight: 800; font-size: 0.85rem; cursor: pointer;">
+                        <i class="fa-solid fa-paper-plane"></i> Notify Shortlisted Students for Voting ({{ shortlisted|length }})
+                    </button>
+                </form>
+            </header>
+
+            <div class="vit-dashboard-body" style="padding: 2rem;">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}
+                        {% for category, message in messages %}
+                        <div style="margin-bottom: 1.25rem; border-radius: 12px; padding: 0.9rem 1.2rem; font-weight: 600; background: {% if category == 'success' %}#DCFCE7; color: #166534; border: 1px solid #BBF7D0;{% elif category == 'danger' %}#FEE2E2; color: #991B1B; border: 1px solid #FECACA;{% else %}#EFF6FF; color: #1E40AF; border: 1px solid #BFDBFE;{% endif %}">
+                            {{ message }}
+                        </div>
+                        {% endfor %}
+                    {% endif %}
+                {% endwith %}
+
+                <!-- Create New Interview Slot Option -->
+                <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 18px; padding: 1.65rem; margin-bottom: 2rem;">
+                    <h3 style="margin: 0 0 1rem 0; font-size: 1.08rem; font-weight: 800;"><i class="fa-solid fa-calendar-plus" style="color: #2563EB;"></i> Add Interview Slot Option</h3>
+                    <form method="POST" action="{{ url_for('coordinator_create_interview_slot') }}">
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 1rem;">
+                            <div class="fg"><label>Interview Date *</label><input type="date" name="slot_date" required></div>
+                            <div class="fg"><label>Time Slot *</label><input type="text" name="slot_time" required placeholder="e.g. 03:00 PM - 04:30 PM"></div>
+                            <div class="fg">
+                                <label>Mode *</label>
+                                <select name="interview_mode" required>
+                                    <option value="Offline (Campus)">Offline (Campus)</option>
+                                    <option value="Online (Google Meet / Zoom)">Online (Google Meet / Zoom)</option>
+                                    <option value="Hybrid">Hybrid</option>
+                                </select>
+                            </div>
+                            <div class="fg"><label>Campus / Venue Location *</label><input type="text" name="location" required placeholder="e.g. VIT Bibwewadi Seminar Hall 2"></div>
+                            <div class="fg"><label>Meeting Link (if Online)</label><input type="text" name="meeting_link" placeholder="https://meet.google.com/..."></div>
+                            <div class="fg"><label>Instructions</label><input type="text" name="instructions" placeholder="Carry college ID / project links"></div>
+                        </div>
+                        <div class="fg"><label>Additional Remarks</label><input type="text" name="additional_remarks" placeholder="Notes for panel / shortlisted students"></div>
+                        <button type="submit" style="background: #2563EB; color: #FFF; border: none; padding: 0.72rem 1.45rem; border-radius: 10px; font-weight: 800; cursor: pointer;">Create Interview Slot Option</button>
+                    </form>
+                </div>
+
+                <!-- Proposed Slots List -->
+                <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 18px; padding: 1.5rem; margin-bottom: 1.75rem;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                        <h3 style="margin: 0; font-size: 1.08rem; font-weight: 800;">Published Interview Slot Options</h3>
+                        <a href="{{ url_for('coordinator_interview_voting') }}" style="color: #2563EB; font-weight: 700; font-size: 0.85rem; text-decoration: none;">Go to Voting Results &amp; Final Publish <i class="fa-solid fa-arrow-right"></i></a>
+                    </div>
+                    {% if slots %}
+                    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1rem;">
+                        {% for s in slots %}
+                        <div style="border: 1px solid {% if s['is_final_selected'] %}#16A34A{% else %}#E2E8F0{% endif %}; border-radius: 14px; padding: 1.15rem; background: {% if s['is_final_selected'] %}#F0FDF4{% else %}#F8FAFC{% endif %};">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+                                <strong style="color: #0F172A; font-size: 0.98rem;">{{ s['slot_date'] }} &bull; {{ s['slot_time'] }}</strong>
+                                {% if s['is_final_selected'] %}
+                                <span style="background: #16A34A; color: #FFF; font-size: 0.72rem; font-weight: 800; padding: 0.2rem 0.6rem; border-radius: 999px;">FINAL PUBLISHED</span>
+                                {% endif %}
+                            </div>
+                            <div style="font-size: 0.83rem; color: #475569; margin-bottom: 0.65rem;">
+                                <div><strong>Mode:</strong> {{ s['interview_mode'] }}</div>
+                                <div><strong>Location:</strong> {{ s['location'] }}</div>
+                                <div><strong>Votes:</strong> {{ s['vote_count'] }} total ({{ s['available_count'] }} Available)</div>
+                            </div>
+                            <form method="POST" action="{{ url_for('coordinator_delete_interview_slot', slot_id=s['id']) }}">
+                                <button type="submit" style="background: #FEE2E2; color: #991B1B; border: 1px solid #FECACA; padding: 0.42rem 0.8rem; border-radius: 8px; font-weight: 700; font-size: 0.78rem; cursor: pointer;">Delete Slot</button>
+                            </form>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <p style="color: #64748B; margin: 0;">No interview slot options created yet.</p>
+                    {% endif %}
+                </div>
+
+                <!-- Shortlisted Students Preview -->
+                <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 18px; padding: 1.5rem;">
+                    <h3 style="margin: 0 0 0.85rem 0; font-size: 1.05rem; font-weight: 800;">Shortlisted / Interview Pipeline Candidates ({{ shortlisted|length }})</h3>
+                    {% if shortlisted %}
+                    <div style="display: flex; flex-wrap: wrap; gap: 0.75rem;">
+                        {% for st in shortlisted %}
+                        <a href="{{ url_for('coordinator_application_detail', app_id=st['id']) }}" style="border: 1px solid #E2E8F0; background: #F8FAFC; border-radius: 12px; padding: 0.75rem 1rem; text-decoration: none; color: #0F172A;">
+                            <div style="font-weight: 700; font-size: 0.88rem;">{{ st['student_name'] }} ({{ st['roll_no'] }})</div>
+                            <div style="font-size: 0.76rem; color: #2563EB; font-weight: 600;">{{ st['status'] }} &bull; {{ st['application_code'] or ('APP-' ~ st['id']) }}</div>
+                        </a>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <p style="color: #64748B; margin: 0;">Shortlist candidates from Applications Received before notifying them for interview voting.</p>
+                    {% endif %}
+                </div>
+            </div>
+        </main>
+    </div>
+</body>
+</html>

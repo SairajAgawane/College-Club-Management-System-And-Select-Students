@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>President Dashboard - {{ club['name'] }}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261207_v2">
+</head>
+<body>
+    <div class="vit-dashboard-layout">
+        {% include 'components/president_sidebar.html' %}
+
+        <main class="vit-main-content">
+            <header class="vit-topbar" style="padding: 1.2rem 2rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+                <div>
+                    <h2 style="font-size: 1.35rem; font-weight: 800; margin: 0; color: #111827;">Club President Dashboard</h2>
+                    <span style="font-size: 0.84rem; color: #64748B;">Welcome, <strong style="color:#111827;">{{ admin['full_name'] }}</strong> &bull; Club: <strong style="color:#2563EB;">{{ club['name'] }}</strong></span>
+                </div>
+                <div style="display: flex; gap: 0.65rem; flex-wrap: wrap;">
+                    <a href="{{ url_for('president_secretary_applications') }}" class="ds-btn ds-btn-primary"><i class="fa-solid fa-file-signature"></i> Secretary Apps ({{ pending_sec_apps }})</a>
+                    <a href="{{ url_for('president_positions') }}" class="ds-btn ds-btn-success"><i class="fa-solid fa-bullhorn"></i> Club Recruitment ({{ pending_req_forwards or 0 }})</a>
+                    <a href="{{ url_for('internal_messages') }}" class="ds-btn ds-btn-outline"><i class="fa-solid fa-envelope"></i> Messages</a>
+                </div>
+            </header>
+
+            <div style="padding: 2rem;">
+                <!-- Gradient Hero Banner -->
+                <div class="ds-hero">
+                    <div>
+                        <span class="ds-badge ds-badge-accent" style="margin-bottom:0.35rem;">Assigned Club Head</span>
+                        <h1 style="margin: 0.15rem 0; font-size: 1.6rem; font-weight: 800; color: #FFFFFF;">{{ club['name'] }}</h1>
+                        <div style="font-size: 0.86rem; color: #E2E8F0;">President: <strong>{{ admin['full_name'] }}</strong> &bull; Secretary: <strong>{{ secretary_name }}</strong></div>
+                    </div>
+                    <a href="{{ url_for('president_club_overview') }}" class="ds-btn" style="background:#FFFFFF;color:#111827;"><i class="fa-solid fa-building"></i> Open Club Management</a>
+                </div>
+
+                <!-- Summary Metrics -->
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 1.75rem;">
+                    <div class="ds-stat-card">
+                        <div><div style="font-size:0.72rem;font-weight:800;color:#64748B;">CLUB SECRETARY</div><div style="font-size:1rem;font-weight:800;color:#16A34A;margin-top:0.2rem;">{{ secretary_name }}</div></div>
+                        <div class="ds-stat-icon" style="background:#DCFCE7;color:#16A34A;"><i class="fa-solid fa-clipboard-user"></i></div>
+                    </div>
+                    <div class="ds-stat-card">
+                        <div><div style="font-size:0.72rem;font-weight:800;color:#64748B;">COORDINATORS</div><div style="font-size:1.65rem;font-weight:800;color:#2563EB;">{{ coordinators|length }}</div></div>
+                        <div class="ds-stat-icon" style="background:#EFF6FF;color:#2563EB;"><i class="fa-solid fa-users-gear"></i></div>
+                    </div>
+                    <div class="ds-stat-card">
+                        <div><div style="font-size:0.72rem;font-weight:800;color:#64748B;">ACTIVE VOLUNTEERS</div><div style="font-size:1.65rem;font-weight:800;color:#4F46E5;">{{ volunteers_count }}</div></div>
+                        <div class="ds-stat-icon" style="background:#EEF2FF;color:#4F46E5;"><i class="fa-solid fa-hand-holding-heart"></i></div>
+                    </div>
+                    <div class="ds-stat-card">
+                        <div><div style="font-size:0.72rem;font-weight:800;color:#64748B;">PENDING APPLICATIONS</div><div style="font-size:1.65rem;font-weight:800;color:#F59E0B;">{{ pending_total_apps or pending_sec_apps }}</div></div>
+                        <div class="ds-stat-icon" style="background:#FEF3C7;color:#F59E0B;"><i class="fa-solid fa-hourglass-half"></i></div>
+                    </div>
+                </div>
+
+                <!-- Highlighted Team Directory -->
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 1.5rem; margin-bottom: 1.75rem;">
+                    <div class="ds-card">
+                        <h3 style="margin: 0 0 1rem 0; font-size: 1.05rem; font-weight: 800; color: #111827;"><i class="fa-solid fa-users-gear" style="color:#2563EB;"></i> Club Coordinators ({{ coordinators|length }})</h3>
+                        {% for co in coordinators %}
+                        <div style="border:1px solid #E2E8F0;border-radius:12px;padding:0.8rem 0.95rem;margin-bottom:0.6rem;background:#F8FAFC;display:flex;justify-content:space-between;align-items:center;">
+                            <div>
+                                <strong style="color:#111827;">{{ co['full_name'] }}</strong>
+                                <div style="font-size:0.76rem;color:#64748B;">{{ co['email'] }}</div>
+                            </div>
+                            <span class="ds-badge ds-badge-primary">Coordinator</span>
+                        </div>
+                        {% else %}<p style="color:#64748B;margin:0;">No coordinators appointed yet.</p>{% endfor %}
+                    </div>
+
+                    <div class="ds-card">
+                        <h3 style="margin: 0 0 1rem 0; font-size: 1.05rem; font-weight: 800; color: #111827;"><i class="fa-solid fa-people-group" style="color:#16A34A;"></i> Active Volunteers ({{ volunteers_count }})</h3>
+                        {% for v in volunteers %}
+                        <div style="border:1px solid #E2E8F0;border-radius:12px;padding:0.8rem 0.95rem;margin-bottom:0.6rem;background:#F8FAFC;display:flex;justify-content:space-between;align-items:center;">
+                            <div>
+                                <strong style="color:#111827;">{{ v['student_name'] }}</strong>
+                                <div style="font-size:0.76rem;color:#64748B;">{{ v['roll_no'] }} &bull; {{ v['department'] }}</div>
+                            </div>
+                            <span class="ds-badge ds-badge-success">Volunteer</span>
+                        </div>
+                        {% else %}<p style="color:#64748B;margin:0;">No volunteers selected yet.</p>{% endfor %}
+                    </div>
+                </div>
+
+                <!-- Events & Directives -->
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 1.5rem;">
+                    <div class="ds-card">
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
+                            <h3 style="margin:0;font-size:1.05rem;font-weight:800;color:#111827;"><i class="fa-solid fa-calendar-check" style="color:#4F46E5;"></i> Club Events &amp; Budgets</h3>
+                            <a href="{{ url_for('president_events') }}" style="color:#2563EB;font-weight:700;font-size:0.82rem;text-decoration:none;">Manage &rarr;</a>
+                        </div>
+                        {% for ev in events_list %}
+                        <div style="border:1px solid #E2E8F0;border-radius:12px;padding:0.8rem 0.95rem;margin-bottom:0.6rem;background:#F8FAFC;display:flex;justify-content:space-between;align-items:center;gap:0.5rem;">
+                            <div>
+                                <strong style="color:#111827;">{{ ev['title'] }}</strong>
+                                <div style="font-size:0.78rem;color:#64748B;">{{ ev['date'] }} &bull; {{ ev['venue'] }}</div>
+                            </div>
+                            <span class="ds-badge {{ 'ds-badge-success' if ev['faculty_status']=='Approved' else 'ds-badge-warning' }}">{{ ev['faculty_status'] or ev['status'] }}</span>
+                        </div>
+                        {% else %}<p style="color:#64748B;margin:0;">No events proposed yet.</p>{% endfor %}
+                    </div>
+
+                    <div class="ds-card">
+                        <h3 style="margin: 0 0 1rem 0; font-size: 1.05rem; font-weight: 800; color: #111827;"><i class="fa-solid fa-building-circle-check" style="color:#06B6D4;"></i> Club Proposals &amp; Faculty Directives</h3>
+                        {% for cr in club_requests %}
+                        <div style="border:1px solid #E2E8F0;border-radius:10px;padding:0.75rem 0.9rem;margin-bottom:0.55rem;background:#F8FAFC;display:flex;justify-content:space-between;align-items:center;">
+                            <strong style="color:#111827;">{{ cr['proposed_club_name'] }}</strong>
+                            <span class="ds-badge ds-badge-primary">{{ cr['status'] }}</span>
+                        </div>
+                        {% endfor %}
+                        {% for fi in faculty_instructions %}
+                        <div style="border-left:4px solid #2563EB;background:#EFF6FF;padding:0.7rem 0.9rem;border-radius:10px;margin-bottom:0.5rem;">
+                            <strong style="font-size:0.85rem;color:#111827;">{{ fi['title'] }}</strong>
+                            <div style="font-size:0.78rem;color:#475569;">{{ fi['instruction_text'] }}</div>
+                        </div>
+                        {% endfor %}
+                        {% if not club_requests and not faculty_instructions %}<p style="color:#64748B;margin:0;">No pending proposals or directives.</p>{% endif %}
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+</body>
+</html>

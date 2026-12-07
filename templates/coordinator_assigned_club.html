@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Assigned Club - VIT Club Hub</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261207_v2">
+</head>
+<body style="margin: 0; background-color: #F8FAFC; color: #1E293B; font-family: 'Plus Jakarta Sans', sans-serif;">
+    <div class="vit-dashboard-layout">
+        {% include 'components/coordinator_sidebar.html' %}
+
+        <main class="vit-main-content">
+            <header class="vit-topbar" style="background: #FFFFFF; border-bottom: 1px solid #E2E8F0; padding: 1.25rem 2rem;">
+                <h2 style="font-size: 1.35rem; font-weight: 800; margin: 0; color: #0F172A;">My Assigned Club</h2>
+                <span style="font-size: 0.84rem; color: #64748B;">You manage this assigned club exclusively. Creation or deletion of clubs is restricted to Faculty Admin.</span>
+            </header>
+
+            <div class="vit-dashboard-body" style="padding: 2rem; max-width: 960px;">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}
+                        {% for category, message in messages %}
+                        <div style="margin-bottom: 1.25rem; border-radius: 12px; padding: 0.9rem 1.2rem; font-weight: 600; background: {% if category == 'success' %}#DCFCE7; color: #166534; border: 1px solid #BBF7D0;{% elif category == 'danger' %}#FEE2E2; color: #991B1B; border: 1px solid #FECACA;{% else %}#EFF6FF; color: #1E40AF; border: 1px solid #BFDBFE;{% endif %}">
+                            {{ message }}
+                        </div>
+                        {% endfor %}
+                    {% endif %}
+                {% endwith %}
+
+                <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 20px; padding: 2rem;">
+                    <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.5rem;">
+                        <div>
+                            <span style="background: #EFF6FF; color: #1D4ED8; font-size: 0.78rem; font-weight: 800; padding: 0.3rem 0.8rem; border-radius: 999px;">{{ club['category'] }}</span>
+                            <h1 style="margin: 0.6rem 0 0.35rem 0; font-size: 1.65rem; font-weight: 800; color: #0F172A;">{{ club['name'] }}</h1>
+                            <p style="margin: 0; color: #475569; font-size: 0.92rem; max-width: 650px;">{{ club['description'] }}</p>
+                        </div>
+                        <form method="POST" action="{{ url_for('coordinator_toggle_club_registrations') }}">
+                            {% if club['accepting_registrations'] %}
+                            <button type="submit" style="background: #FEE2E2; color: #991B1B; border: 1px solid #FECACA; padding: 0.75rem 1.25rem; border-radius: 12px; font-weight: 800; font-size: 0.86rem; cursor: pointer;">
+                                <i class="fa-solid fa-toggle-on"></i> Registrations: OPEN (Click to Close)
+                            </button>
+                            {% else %}
+                            <button type="submit" style="background: #DCFCE7; color: #166534; border: 1px solid #BBF7D0; padding: 0.75rem 1.25rem; border-radius: 12px; font-weight: 800; font-size: 0.86rem; cursor: pointer;">
+                                <i class="fa-solid fa-toggle-off"></i> Registrations: CLOSED (Click to Open)
+                            </button>
+                            {% endif %}
+                        </form>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 1.5rem;">
+                        <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 14px; padding: 1.15rem;">
+                            <div style="font-size: 0.76rem; font-weight: 700; color: #64748B;">Open Requirements</div>
+                            <div style="font-size: 1.65rem; font-weight: 800; color: #0F172A; margin-top: 0.25rem;">{{ open_reqs }}</div>
+                        </div>
+                        <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 14px; padding: 1.15rem;">
+                            <div style="font-size: 0.76rem; font-weight: 700; color: #64748B;">Total Applications</div>
+                            <div style="font-size: 1.65rem; font-weight: 800; color: #2563EB; margin-top: 0.25rem;">{{ total_apps }}</div>
+                        </div>
+                        <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 14px; padding: 1.15rem;">
+                            <div style="font-size: 0.76rem; font-weight: 700; color: #64748B;">Selected Members</div>
+                            <div style="font-size: 1.65rem; font-weight: 800; color: #16A34A; margin-top: 0.25rem;">{{ selected_cnt }}</div>
+                        </div>
+                    </div>
+
+                    <div style="background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 14px; padding: 1.15rem; font-size: 0.86rem; color: #1E3A8A;">
+                        <strong>Campus &amp; Logistics:</strong> {{ club['campus'] or 'VIT Bibwewadi & Kondhwa' }} &bull; Schedule: {{ club['meeting_schedule'] or 'Weekly' }} &bull; Venue: {{ club['location'] or 'VIT Campus' }}
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+</body>
+</html>

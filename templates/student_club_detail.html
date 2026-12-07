@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ club['name'] }} - VIT Club Hub</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261207_v2">
+</head>
+<body style="margin: 0; background-color: #F8FAFC; color: #1E293B; font-family: 'Plus Jakarta Sans', sans-serif;">
+    <div class="vit-dashboard-layout">
+        {% include 'components/student_sidebar.html' %}
+
+        <main class="vit-main-content">
+            <header class="vit-topbar" style="background: #FFFFFF; border-bottom: 1px solid #E2E8F0; padding: 1.25rem 2rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+                <div>
+                    <h2 style="font-size: 1.35rem; font-weight: 800; margin: 0;">{{ club['name'] }}</h2>
+                    <span style="font-size: 0.84rem; color: #2563EB; font-weight: 700;">{{ club['category'] }}</span>
+                </div>
+                <a href="{{ url_for('explore_clubs_page') }}" style="color: #475569; font-weight: 700; text-decoration: none; font-size: 0.85rem;">&larr; All VIT Clubs</a>
+            </header>
+
+            <div class="vit-dashboard-body" style="padding: 2rem;">
+                <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 18px; padding: 1.75rem; margin-bottom: 1.75rem;">
+                    <h3 style="margin: 0 0 0.65rem 0; font-size: 1.15rem; font-weight: 800;">About {{ club['name'] }}</h3>
+                    <p style="color: #475569; line-height: 1.65; margin: 0 0 1rem 0;">{{ club['description'] or 'Active student organization at VIT Pune.' }}</p>
+                    {% if club['objectives'] %}<p style="font-size:0.88rem;color:#334155;"><strong>Objectives:</strong> {{ club['objectives'] }}</p>{% endif %}
+                    {% if club['activities'] %}<p style="font-size:0.88rem;color:#334155;"><strong>Activities:</strong> {{ club['activities'] }}</p>{% endif %}
+
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0.85rem; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 12px; padding: 1rem; margin: 1rem 0;">
+                        <div><div style="font-size:0.72rem;color:#64748B;font-weight:700;">CLUB PRESIDENT</div><div style="font-weight:800;color:#1D4ED8;">{{ club['president_name'] }}</div></div>
+                        <div><div style="font-size:0.72rem;color:#64748B;font-weight:700;">CLUB SECRETARY</div><div style="font-weight:800;color:#059669;">{{ club['secretary_name'] }}</div></div>
+                        <div><div style="font-size:0.72rem;color:#64748B;font-weight:700;">COORDINATORS</div><div style="font-weight:800;color:#0F172A;">{{ club['coordinator_names'] }}</div></div>
+                        <div><div style="font-size:0.72rem;color:#64748B;font-weight:700;">FACULTY INCHARGE</div><div style="font-weight:700;color:#334155;">{{ club['faculty_coordinator'] or 'Faculty Advisor' }}</div></div>
+                    </div>
+
+                    <!-- Apply to ANY of the 4 Positions directly -->
+                    <h4 style="margin: 1rem 0 0.6rem 0; font-weight: 800; color: #0F172A;">Apply for a Leadership or Volunteer Position in {{ club['name'] }}</h4>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 0.75rem;">
+                        {% for rname, rauth in [('Volunteer', 'Coordinator'), ('Coordinator', 'Secretary'), ('Secretary', 'President'), ('President', 'Faculty Admin')] %}
+                        <div style="border: 1px solid #E2E8F0; border-radius: 12px; padding: 0.85rem; background: #FFF;">
+                            <div style="font-weight: 800; color: #0F172A;">{{ rname }}</div>
+                            <div style="font-size: 0.74rem; color: #64748B; margin-bottom: 0.55rem;">Reviewed by: <strong>{{ rauth }}</strong></div>
+                            {% if rname in applied_roles %}
+                            <span style="display:inline-block;background:#DCFCE7;color:#166534;padding:0.35rem 0.7rem;border-radius:8px;font-size:0.76rem;font-weight:800;">Status: {{ applied_roles[rname] }}</span>
+                            {% else %}
+                            <a href="{{ url_for('student_club_register', club_id=club['id'], position=rname) }}" style="display:inline-block;background:#2563EB;color:#FFF;padding:0.42rem 0.85rem;border-radius:8px;font-size:0.78rem;font-weight:700;text-decoration:none;">Apply Now</a>
+                            {% endif %}
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <!-- Specific Published Requirements -->
+                <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 18px; padding: 1.65rem;">
+                    <h3 style="margin: 0 0 1rem 0; font-size: 1.08rem; font-weight: 800;">Active Published Requirements ({{ positions|length }})</h3>
+                    {% if positions %}
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 1rem;">
+                        {% for p in positions %}
+                        <div style="border: 1px solid #E2E8F0; border-radius: 14px; padding: 1.15rem; background: #F8FAFC;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.45rem;">
+                                <span style="background: #DBEAFE; color: #1E40AF; padding: 0.2rem 0.65rem; border-radius: 999px; font-size: 0.72rem; font-weight: 800;">{{ p['position_type'] or 'Volunteer' }}</span>
+                                <span style="font-size: 0.74rem; font-weight: 700; color: #059669;">Openings: {{ p['vacancies'] or p['members_required'] }}</span>
+                            </div>
+                            <h4 style="margin: 0 0 0.25rem 0; font-weight: 800;">{{ p['title'] }}</h4>
+                            <div style="font-size: 0.75rem; color: #64748B; margin-bottom: 0.45rem;">Posted by: <strong>{{ p['creator_name'] }}</strong> &bull; Deadline: {{ p['deadline'] or 'Open' }}</div>
+                            <p style="font-size: 0.82rem; color: #475569; margin: 0 0 0.75rem 0;">{{ p['responsibilities'] or '' }}</p>
+                            {% if p['id'] in applied_pos_ids %}
+                            <span style="display: inline-block; background: #DCFCE7; color: #166534; padding: 0.45rem 0.9rem; border-radius: 8px; font-size: 0.8rem; font-weight: 800;">Already Applied</span>
+                            {% else %}
+                            <a href="{{ url_for('student_apply_requirement', position_id=p['id']) }}" style="display: inline-block; background: #2563EB; color: #FFF; padding: 0.5rem 1rem; border-radius: 8px; font-size: 0.8rem; font-weight: 700; text-decoration: none;">Apply Now</a>
+                            {% endif %}
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <p style="color: #64748B; margin: 0;">No specific requirements posted yet — use the role cards above to apply directly to {{ club['name'] }}.</p>
+                    {% endif %}
+                </div>
+            </div>
+        </main>
+    </div>
+</body>
+</html>

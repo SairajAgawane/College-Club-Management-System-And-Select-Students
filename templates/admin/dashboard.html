@@ -1,0 +1,832 @@
+{% extends "base.html" %}
+
+{% block title %}Administrator Control Center - College Club Management System{% endblock %}
+
+{% block content %}
+<section class="dashboard-wrapper">
+    <div class="container">
+        <!-- Dashboard Header -->
+        <div class="dashboard-header">
+            <div class="dashboard-user-info">
+                <div class="dashboard-avatar" style="background: linear-gradient(135deg, #7c3aed, #4f46e5);">
+                    <i class="fa-solid fa-user-shield"></i>
+                </div>
+                <div>
+                    <span class="badge badge-purple" style="margin-bottom: 0.35rem;">
+                        <i class="fa-solid fa-lock"></i> Central Admin Authorization
+                    </span>
+                    <h1 style="font-size: 2rem; font-weight: 800;">Administrator Dashboard</h1>
+                    <p style="color: var(--text-secondary); font-size: 0.92rem;">
+                        Logged in as: <strong>{{ session.admin_name }}</strong> (Dean of Student Affairs)
+                    </p>
+                </div>
+            </div>
+
+            <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+                <button type="button" class="btn btn-primary btn-sm btn-glow" onclick="openModal('addClubModal')">
+                    <i class="fa-solid fa-plus"></i> Add New Club
+                </button>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="openModal('addEventModal')">
+                    <i class="fa-solid fa-calendar-plus"></i> Schedule Event
+                </button>
+                <a href="{{ url_for('admin_logout') }}" class="btn btn-outline btn-sm">
+                    <i class="fa-solid fa-right-from-bracket"></i> Logout
+                </a>
+            </div>
+        </div>
+
+        <!-- Metric Counter Cards -->
+        <div class="dashboard-stats-grid">
+            <div class="stat-card">
+                <div class="stat-card-icon icon-purple">
+                    <i class="fa-solid fa-shapes"></i>
+                </div>
+                <div>
+                    <div style="font-size: 1.7rem; font-weight: 800;">{{ stats.clubs }}</div>
+                    <div style="font-size: 0.85rem; color: var(--text-secondary);">College Clubs</div>
+                </div>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-card-icon icon-blue">
+                    <i class="fa-solid fa-user-graduate"></i>
+                </div>
+                <div>
+                    <div style="font-size: 1.7rem; font-weight: 800;">{{ stats.students }}</div>
+                    <div style="font-size: 0.85rem; color: var(--text-secondary);">Registered Students</div>
+                </div>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-card-icon icon-cyan">
+                    <i class="fa-solid fa-calendar-star"></i>
+                </div>
+                <div>
+                    <div style="font-size: 1.7rem; font-weight: 800;">{{ stats.events }}</div>
+                    <div style="font-size: 0.85rem; color: var(--text-secondary);">Club Events</div>
+                </div>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-card-icon icon-emerald">
+                    <i class="fa-solid fa-id-card-clip"></i>
+                </div>
+                <div>
+                    <div style="font-size: 1.7rem; font-weight: 800;">{{ stats.memberships }}</div>
+                    <div style="font-size: 0.85rem; color: var(--text-secondary);">Active Memberships</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tabs Container -->
+        <div class="tabs-container">
+            <div class="tabs-nav">
+                <button class="tab-btn active" data-tab-target="tab-students">
+                    <i class="fa-solid fa-users"></i> Student Database ({{ students|length }})
+                </button>
+                <button class="tab-btn" data-tab-target="tab-clubs">
+                    <i class="fa-solid fa-shapes"></i> Manage Clubs ({{ clubs|length }})
+                </button>
+                <button class="tab-btn" data-tab-target="tab-events">
+                    <i class="fa-solid fa-calendar-days"></i> Manage Events ({{ events|length }})
+                </button>
+                <button class="tab-btn" data-tab-target="tab-memberships">
+                    <i class="fa-solid fa-clipboard-check"></i> Club Registrations Log
+                </button>
+            </div>
+
+            <!-- Tab 1: Students Search & Records -->
+            <div id="tab-students" class="tab-pane active">
+                <!-- Search & Filters -->
+                <form action="{{ url_for('admin_dashboard') }}" method="GET" class="filter-bar">
+                    <div class="filter-inputs">
+                        <div style="position: relative; flex: 1; min-width: 200px;">
+                            <i class="fa-solid fa-magnifying-glass" style="position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); color: var(--text-muted);"></i>
+                            <input type="text" name="search" value="{{ search_query }}" class="form-control" placeholder="Search by name, roll no, email or phone..." style="padding-left: 2.5rem; width: 100%;">
+                        </div>
+
+                        <select name="department" class="form-control" onchange="this.form.submit()">
+                            <option value="">All Departments</option>
+                            <option value="Computer Engineering" {% if dept_filter == 'Computer Engineering' %}selected{% endif %}>Computer Engineering</option>
+                            <option value="Information Technology" {% if dept_filter == 'Information Technology' %}selected{% endif %}>Information Technology</option>
+                            <option value="Artificial Intelligence & Data Science" {% if dept_filter == 'Artificial Intelligence & Data Science' %}selected{% endif %}>AI & Data Science</option>
+                            <option value="Electronics & Telecommunication" {% if dept_filter == 'Electronics & Telecommunication' %}selected{% endif %}>EnTC</option>
+                            <option value="Mechanical Engineering" {% if dept_filter == 'Mechanical Engineering' %}selected{% endif %}>Mechanical Engineering</option>
+                            <option value="Civil Engineering" {% if dept_filter == 'Civil Engineering' %}selected{% endif %}>Civil Engineering</option>
+                        </select>
+
+                        <select name="club_id" class="form-control" onchange="this.form.submit()">
+                            <option value="">All Clubs Enrolled</option>
+                            {% for c in all_clubs %}
+                                <option value="{{ c.id }}" {% if club_filter == c.id %}selected{% endif %}>{{ c.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div style="display: flex; gap: 0.5rem;">
+                        <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+                        {% if search_query or dept_filter or club_filter %}
+                            <a href="{{ url_for('admin_dashboard') }}" class="btn btn-secondary btn-sm">Reset</a>
+                        {% endif %}
+                    </div>
+                </form>
+
+                <!-- Students Table -->
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>PRN / Roll No</th>
+                                <th>Student Name</th>
+                                <th>Department & Year</th>
+                                <th>Contact Information</th>
+                                <th>Enrolled Clubs</th>
+                                <th>Registered Date</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for s in students %}
+                            <tr>
+                                <td>
+                                    <span class="badge badge-purple" style="font-family: monospace; font-size: 0.85rem;">{{ s.roll_no }}</span>
+                                </td>
+                                <td>
+                                    <strong style="color: var(--text-primary); font-size: 0.95rem;">{{ s.name }}</strong>
+                                </td>
+                                <td>
+                                    <div>{{ s.department }}</div>
+                                    <span style="font-size: 0.8rem; color: var(--text-muted);">{{ s.year }}</span>
+                                </td>
+                                <td>
+                                    <div><i class="fa-regular fa-envelope" style="color: var(--primary-light);"></i> {{ s.email }}</div>
+                                    <div style="font-size: 0.82rem; color: var(--text-secondary);"><i class="fa-solid fa-phone" style="color: var(--accent);"></i> {{ s.phone }}</div>
+                                </td>
+                                <td>
+                                    {% if s.joined_clubs %}
+                                        <span class="badge badge-primary" title="{{ s.joined_clubs }}">{{ s.club_count }} Club(s)</span>
+                                        <div style="font-size: 0.8rem; color: var(--text-secondary); max-width: 200px; text-overflow: ellipsis; overflow: hidden; white-space: nowrap;">
+                                            {{ s.joined_clubs }}
+                                        </div>
+                                    {% else %}
+                                        <span class="badge badge-warning">No Clubs</span>
+                                    {% endif %}
+                                </td>
+                                <td style="color: var(--text-muted); font-size: 0.85rem;">
+                                    {{ s.created_at.split()[0] if s.created_at else 'Recent' }}
+                                </td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="6" style="text-align: center; padding: 2.5rem; color: var(--text-secondary);">
+                                    <i class="fa-solid fa-user-slash" style="font-size: 2rem; margin-bottom: 0.75rem; color: var(--text-muted);"></i>
+                                    <div>No student records matched your search filters.</div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Tab 2: Manage Clubs CRUD -->
+            <div id="tab-clubs" class="tab-pane" style="display: none;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+                    <h2 style="font-size: 1.35rem; font-weight: 700;">Configured College Clubs</h2>
+                    <button type="button" class="btn btn-primary btn-sm btn-glow" onclick="openModal('addClubModal')">
+                        <i class="fa-solid fa-plus"></i> Add New Club
+                    </button>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Club Name & Category</th>
+                                <th>Faculty Coordinator</th>
+                                <th>Student Coordinator</th>
+                                <th>Members</th>
+                                <th>Events</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for c in clubs %}
+                            <tr>
+                                <td>
+                                    <div style="display: flex; align-items: center; gap: 0.75rem;">
+                                        <div style="width: 38px; height: 38px; border-radius: var(--radius-sm); background: var(--bg-secondary); border: 1px solid var(--border-glow); display: flex; align-items: center; justify-content: center; color: var(--primary-light);">
+                                            <i class="fa-solid {{ c.icon }}"></i>
+                                        </div>
+                                        <div>
+                                            <strong style="color: var(--text-primary); font-size: 0.95rem;">{{ c.name }}</strong>
+                                            <div style="font-size: 0.78rem; color: var(--text-muted);">{{ c.category }}</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>
+                                    <div>{{ c.faculty_coordinator }}</div>
+                                    <small style="color: var(--text-muted);">{{ c.faculty_phone }}</small>
+                                </td>
+                                <td>
+                                    <div>{{ c.student_coordinator }}</div>
+                                    <small style="color: var(--text-muted);">{{ c.student_phone }}</small>
+                                </td>
+                                <td>
+                                    <span class="badge badge-cyan">{{ c.member_count }} Members</span>
+                                </td>
+                                <td>
+                                    <span class="badge badge-purple">{{ c.event_count }} Events</span>
+                                </td>
+                                <td>
+                                    <div style="display: flex; gap: 0.4rem;">
+                                        <button class="btn btn-secondary btn-sm" onclick='populateEditClub({{ c | to_dict | tojson }})' title="Edit Club">
+                                            <i class="fa-solid fa-pen-to-square"></i>
+                                        </button>
+                                        <form action="{{ url_for('admin_delete_club', club_id=c.id) }}" method="POST" onsubmit="return confirm('Are you sure you want to delete club {{ c.name }}? This will also remove all student memberships.');">
+                                            <button type="submit" class="btn btn-danger btn-sm" title="Delete Club">
+                                                <i class="fa-solid fa-trash"></i>
+                                            </button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Tab 3: Manage Events CRUD -->
+            <div id="tab-events" class="tab-pane" style="display: none;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+                    <h2 style="font-size: 1.35rem; font-weight: 700;">Club Events & Competitions</h2>
+                    <button type="button" class="btn btn-primary btn-sm btn-glow" onclick="openModal('addEventModal')">
+                        <i class="fa-solid fa-calendar-plus"></i> Schedule New Event
+                    </button>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Event Title</th>
+                                <th>Organizing Club</th>
+                                <th>Date & Time</th>
+                                <th>Venue</th>
+                                <th>Registrations</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for e in events %}
+                            <tr>
+                                <td>
+                                    <strong style="color: var(--text-primary); font-size: 0.95rem;">{{ e.title }}</strong>
+                                    {% if e.speaker %}
+                                        <div style="font-size: 0.78rem; color: var(--text-muted);"><i class="fa-solid fa-microphone"></i> {{ e.speaker }}</div>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <span class="badge badge-purple">{{ e.club_name }}</span>
+                                </td>
+                                <td>
+                                    <div><i class="fa-regular fa-calendar-days" style="color: var(--primary-light);"></i> {{ e.date }}</div>
+                                    <small style="color: var(--text-muted);">{{ e.time }}</small>
+                                </td>
+                                <td>
+                                    <i class="fa-solid fa-location-dot" style="color: var(--accent);"></i> {{ e.venue }}
+                                </td>
+                                <td>
+                                    <span class="badge badge-cyan">{{ e.attendees_count }} / {{ e.capacity }}</span>
+                                </td>
+                                <td>
+                                    {% if e.status == 'Upcoming' %}
+                                        <span class="badge badge-success">Upcoming</span>
+                                    {% elif e.status == 'Completed' %}
+                                        <span class="badge badge-purple">Completed</span>
+                                    {% else %}
+                                        <span class="badge badge-danger">Cancelled</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <div style="display: flex; gap: 0.4rem;">
+                                        <button class="btn btn-secondary btn-sm" onclick='populateEditEvent({{ e | to_dict | tojson }})' title="Edit Event">
+                                            <i class="fa-solid fa-pen-to-square"></i>
+                                        </button>
+                                        <form action="{{ url_for('admin_delete_event', event_id=e.id) }}" method="POST" onsubmit="return confirm('Delete event {{ e.title }}?');">
+                                            <button type="submit" class="btn btn-danger btn-sm" title="Delete Event">
+                                                <i class="fa-solid fa-trash"></i>
+                                            </button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Tab 4: Registrations / Memberships Approval -->
+            <div id="tab-memberships" class="tab-pane" style="display: none;">
+                <div style="margin-bottom: 1.5rem;">
+                    <h2 style="font-size: 1.35rem; font-weight: 700;">Club Membership Applications & Activity Log</h2>
+                    <p style="color: var(--text-secondary); font-size: 0.9rem;">Review and manage student admission statuses into college clubs.</p>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Application ID</th>
+                                <th>Student Details</th>
+                                <th>Target Club</th>
+                                <th>Interests & Skills</th>
+                                <th>Interview Schedule</th>
+                                <th>Current Status</th>
+                                <th>Update Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for reg in recent_registrations %}
+                            <tr>
+                                <td>#REG-{{ reg.reg_id }}</td>
+                                <td>
+                                    <strong>{{ reg.student_name }}</strong>
+                                    <div style="font-size: 0.8rem; color: var(--text-muted);">{{ reg.roll_no }} | {{ reg.department }} ({{ reg.year }})</div>
+                                    <div style="font-size: 0.8rem; color: var(--accent);"><i class="fa-solid fa-phone"></i> {{ reg.phone }}</div>
+                                </td>
+                                <td>
+                                    <span class="badge badge-primary">{{ reg.club_name }}</span>
+                                </td>
+                                <td style="max-width: 200px;">
+                                    {% if reg.interests %}
+                                    <div style="font-size: 0.82rem; margin-bottom: 0.2rem;">
+                                        <strong style="color: #ec4899;">Interests:</strong> {{ reg.interests }}
+                                    </div>
+                                    {% endif %}
+                                    {% if reg.skills %}
+                                    <div style="font-size: 0.82rem; margin-bottom: 0.2rem;">
+                                        <strong style="color: #38bdf8;">Skills:</strong> {{ reg.skills }}
+                                    </div>
+                                    {% endif %}
+                                    {% if reg.reason %}
+                                    <div style="font-size: 0.78rem; color: var(--text-muted); font-style: italic;">
+                                        "{{ reg.reason }}"
+                                    </div>
+                                    {% endif %}
+                                    {% if not reg.interests and not reg.skills and not reg.reason %}
+                                    <span style="color: var(--text-muted); font-size: 0.8rem;">Direct Enrolled</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if reg.interview_date %}
+                                    <div style="font-size: 0.85rem; color: #c084fc; font-weight: 600;">
+                                        <i class="fa-solid fa-calendar-check"></i> {{ reg.interview_date }}
+                                    </div>
+                                    <div style="font-size: 0.8rem; color: var(--text-secondary);">
+                                        <i class="fa-regular fa-clock"></i> {{ reg.interview_time }}
+                                    </div>
+                                    <div style="font-size: 0.78rem; color: var(--text-muted);">
+                                        <i class="fa-solid fa-location-dot"></i> {{ reg.interview_venue or 'Tech Council Room' }}
+                                    </div>
+                                    {% else %}
+                                    <span style="color: var(--text-muted); font-size: 0.8rem;">Not Scheduled</span>
+                                    {% endif %}
+                                    <button class="btn btn-outline btn-sm" style="margin-top: 0.35rem; font-size: 0.75rem; padding: 0.2rem 0.5rem;" onclick='openInterviewModal({{ reg | to_dict | tojson }})'>
+                                        <i class="fa-solid fa-calendar-plus"></i> Set Date
+                                    </button>
+                                </td>
+                                <td>
+                                    {% if reg.status == 'Approved' %}
+                                        <span class="badge badge-success"><i class="fa-solid fa-check"></i> Approved</span>
+                                    {% elif reg.status == 'Interview Scheduled' %}
+                                        <span class="badge badge-purple" style="border: 1px solid #c084fc;"><i class="fa-solid fa-calendar-day"></i> Interview Scheduled</span>
+                                    {% elif reg.status == 'Pending' %}
+                                        <span class="badge badge-warning"><i class="fa-solid fa-clock"></i> Pending</span>
+                                    {% else %}
+                                        <span class="badge badge-danger"><i class="fa-solid fa-xmark"></i> Rejected</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <form action="{{ url_for('admin_update_registration_status', reg_id=reg.reg_id) }}" method="POST" style="display: inline-flex; gap: 0.4rem; align-items: center;">
+                                        <select name="status" class="form-control" style="padding: 0.3rem 0.6rem; font-size: 0.8rem; height: auto;">
+                                            <option value="Pending" {% if reg.status == 'Pending' %}selected{% endif %}>Pending</option>
+                                            <option value="Interview Scheduled" {% if reg.status == 'Interview Scheduled' %}selected{% endif %}>Interview Scheduled</option>
+                                            <option value="Approved" {% if reg.status == 'Approved' %}selected{% endif %}>Approve</option>
+                                            <option value="Rejected" {% if reg.status == 'Rejected' %}selected{% endif %}>Reject</option>
+                                        </select>
+                                        <button type="submit" class="btn btn-secondary btn-sm" title="Save status">
+                                            <i class="fa-solid fa-save"></i>
+                                        </button>
+                                    </form>
+                                    <form action="{{ url_for('admin_delete_registration', reg_id=reg.reg_id) }}" method="POST" style="display: inline;" onsubmit="return confirm('Remove this membership?');">
+                                        <button type="submit" class="btn btn-danger btn-sm" title="Remove Record">
+                                            <i class="fa-solid fa-trash"></i>
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="7" style="text-align: center; padding: 2rem; color: var(--text-muted);">No club registration history recorded yet.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- MODAL: ADD CLUB -->
+<div id="addClubModal" class="modal-backdrop">
+    <div class="modal-box">
+        <div class="modal-header">
+            <h3 style="font-size: 1.35rem; font-weight: 700; display: flex; align-items: center; gap: 0.5rem;">
+                <i class="fa-solid fa-plus-circle" style="color: var(--primary-light);"></i> Add New College Club
+            </h3>
+            <button class="modal-close" onclick="closeModal('addClubModal')">&times;</button>
+        </div>
+
+        <form action="{{ url_for('admin_add_club') }}" method="POST">
+            <div class="form-group" style="margin-bottom: 1rem;">
+                <label class="form-label">Club Name *</label>
+                <input type="text" name="name" class="form-control" placeholder="e.g. Aerospace & Drone Club" required>
+            </div>
+
+            <div class="form-group" style="margin-bottom: 1rem;">
+                <label class="form-label">Category *</label>
+                <input type="text" name="category" class="form-control" placeholder="e.g. Technology & Aviation" required>
+            </div>
+
+            <div class="form-group" style="margin-bottom: 1rem;">
+                <label class="form-label">Description *</label>
+                <textarea name="description" class="form-control" placeholder="Detailed vision and objectives of the club..." required rows="3"></textarea>
+            </div>
+
+            <div class="form-grid" style="margin-bottom: 1rem;">
+                <div class="form-group">
+                    <label class="form-label">Faculty Coordinator *</label>
+                    <input type="text" name="faculty_coordinator" class="form-control" placeholder="Dr. / Prof. Name" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Faculty Phone</label>
+                    <input type="text" name="faculty_phone" class="form-control" placeholder="+91 98765 00000">
+                </div>
+            </div>
+
+            <div class="form-grid" style="margin-bottom: 1rem;">
+                <div class="form-group">
+                    <label class="form-label">Student Coordinator *</label>
+                    <input type="text" name="student_coordinator" class="form-control" placeholder="Student Name (Class)" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Student Phone</label>
+                    <input type="text" name="student_phone" class="form-control" placeholder="+91 91234 00000">
+                </div>
+            </div>
+
+            <div class="form-grid" style="margin-bottom: 1rem;">
+                <div class="form-group">
+                    <label class="form-label">Club Email</label>
+                    <input type="email" name="email" class="form-control" placeholder="club@enggcollege.edu">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Meeting Schedule</label>
+                    <input type="text" name="meeting_schedule" class="form-control" placeholder="Every Friday, 4:00 PM">
+                </div>
+            </div>
+
+            <div class="form-grid" style="margin-bottom: 1.5rem;">
+                <div class="form-group">
+                    <label class="form-label">FontAwesome Icon Class</label>
+                    <input type="text" name="icon" class="form-control" placeholder="fa-plane-departure" value="fa-users">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Banner Image URL</label>
+                    <input type="url" name="image_url" class="form-control" placeholder="https://images.unsplash.com/...">
+                </div>
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; gap: 0.75rem;">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('addClubModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary btn-glow">Save & Create Club</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL: EDIT CLUB -->
+<div id="editClubModal" class="modal-backdrop">
+    <div class="modal-box">
+        <div class="modal-header">
+            <h3 style="font-size: 1.35rem; font-weight: 700; display: flex; align-items: center; gap: 0.5rem;">
+                <i class="fa-solid fa-pen-to-square" style="color: var(--secondary);"></i> Edit Club Details
+            </h3>
+            <button class="modal-close" onclick="closeModal('editClubModal')">&times;</button>
+        </div>
+
+        <form id="editClubForm" method="POST">
+            <div class="form-group" style="margin-bottom: 1rem;">
+                <label class="form-label">Club Name *</label>
+                <input type="text" id="edit_club_name" name="name" class="form-control" required>
+            </div>
+
+            <div class="form-group" style="margin-bottom: 1rem;">
+                <label class="form-label">Category *</label>
+                <input type="text" id="edit_club_category" name="category" class="form-control" required>
+            </div>
+
+            <div class="form-group" style="margin-bottom: 1rem;">
+                <label class="form-label">Description *</label>
+                <textarea id="edit_club_desc" name="description" class="form-control" rows="3" required></textarea>
+            </div>
+
+            <div class="form-grid" style="margin-bottom: 1rem;">
+                <div class="form-group">
+                    <label class="form-label">Faculty Coordinator *</label>
+                    <input type="text" id="edit_club_faculty" name="faculty_coordinator" class="form-control" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Faculty Phone</label>
+                    <input type="text" id="edit_club_faculty_phone" name="faculty_phone" class="form-control">
+                </div>
+            </div>
+
+            <div class="form-grid" style="margin-bottom: 1rem;">
+                <div class="form-group">
+                    <label class="form-label">Student Coordinator *</label>
+                    <input type="text" id="edit_club_student" name="student_coordinator" class="form-control" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Student Phone</label>
+                    <input type="text" id="edit_club_student_phone" name="student_phone" class="form-control">
+                </div>
+            </div>
+
+            <div class="form-grid" style="margin-bottom: 1rem;">
+                <div class="form-group">
+                    <label class="form-label">Club Email</label>
+                    <input type="email" id="edit_club_email" name="email" class="form-control">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Meeting Schedule</label>
+                    <input type="text" id="edit_club_schedule" name="meeting_schedule" class="form-control">
+                </div>
+            </div>
+
+            <div class="form-grid" style="margin-bottom: 1.5rem;">
+                <div class="form-group">
+                    <label class="form-label">FontAwesome Icon</label>
+                    <input type="text" id="edit_club_icon" name="icon" class="form-control">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Banner Image URL</label>
+                    <input type="url" id="edit_club_image" name="image_url" class="form-control">
+                </div>
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; gap: 0.75rem;">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('editClubModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary btn-glow">Update Club</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL: ADD EVENT -->
+<div id="addEventModal" class="modal-backdrop">
+    <div class="modal-box">
+        <div class="modal-header">
+            <h3 style="font-size: 1.35rem; font-weight: 700; display: flex; align-items: center; gap: 0.5rem;">
+                <i class="fa-solid fa-calendar-plus" style="color: var(--accent);"></i> Schedule College Event
+            </h3>
+            <button class="modal-close" onclick="closeModal('addEventModal')">&times;</button>
+        </div>
+
+        <form action="{{ url_for('admin_add_event') }}" method="POST">
+            <div class="form-group" style="margin-bottom: 1rem;">
+                <label class="form-label">Organizing Club *</label>
+                <select name="club_id" class="form-control" required>
+                    <option value="" disabled selected>Select Host Club</option>
+                    {% for c in all_clubs %}
+                        <option value="{{ c.id }}">{{ c.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="form-group" style="margin-bottom: 1rem;">
+                <label class="form-label">Event Name / Title *</label>
+                <input type="text" name="title" class="form-control" placeholder="e.g. National Codeathon 2026" required>
+            </div>
+
+            <div class="form-grid" style="margin-bottom: 1rem;">
+                <div class="form-group">
+                    <label class="form-label">Date *</label>
+                    <input type="date" name="date" class="form-control" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Time Slot *</label>
+                    <input type="text" name="time" class="form-control" placeholder="e.g. 10:00 AM - 04:00 PM" required>
+                </div>
+            </div>
+
+            <div class="form-grid" style="margin-bottom: 1rem;">
+                <div class="form-group">
+                    <label class="form-label">Venue Location *</label>
+                    <input type="text" name="venue" class="form-control" placeholder="Auditorium / Lab 3 / Sports Turf" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Guest Speaker / Mentor</label>
+                    <input type="text" name="speaker" class="form-control" placeholder="Chief Guest / Industry Speaker">
+                </div>
+            </div>
+
+            <div class="form-group" style="margin-bottom: 1rem;">
+                <label class="form-label">Event Description *</label>
+                <textarea name="description" class="form-control" rows="3" placeholder="Summary of round rules, target audience, and agenda..." required></textarea>
+            </div>
+
+            <div class="form-group" style="margin-bottom: 1.5rem;">
+                <label class="form-label">Capacity (Max Attendees)</label>
+                <input type="number" name="capacity" class="form-control" value="150" min="10">
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; gap: 0.75rem;">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('addEventModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary btn-glow">Publish Event</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL: EDIT EVENT -->
+<div id="editEventModal" class="modal-backdrop">
+    <div class="modal-box">
+        <div class="modal-header">
+            <h3 style="font-size: 1.35rem; font-weight: 700; display: flex; align-items: center; gap: 0.5rem;">
+                <i class="fa-solid fa-pen-to-square" style="color: var(--accent);"></i> Edit Event Details
+            </h3>
+            <button class="modal-close" onclick="closeModal('editEventModal')">&times;</button>
+        </div>
+
+        <form id="editEventForm" method="POST">
+            <div class="form-group" style="margin-bottom: 1rem;">
+                <label class="form-label">Organizing Club *</label>
+                <select id="edit_event_club" name="club_id" class="form-control" required>
+                    {% for c in all_clubs %}
+                        <option value="{{ c.id }}">{{ c.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="form-group" style="margin-bottom: 1rem;">
+                <label class="form-label">Event Title *</label>
+                <input type="text" id="edit_event_title" name="title" class="form-control" required>
+            </div>
+
+            <div class="form-grid" style="margin-bottom: 1rem;">
+                <div class="form-group">
+                    <label class="form-label">Date *</label>
+                    <input type="date" id="edit_event_date" name="date" class="form-control" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Time *</label>
+                    <input type="text" id="edit_event_time" name="time" class="form-control" required>
+                </div>
+            </div>
+
+            <div class="form-grid" style="margin-bottom: 1rem;">
+                <div class="form-group">
+                    <label class="form-label">Venue *</label>
+                    <input type="text" id="edit_event_venue" name="venue" class="form-control" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Speaker / Guest</label>
+                    <input type="text" id="edit_event_speaker" name="speaker" class="form-control">
+                </div>
+            </div>
+
+            <div class="form-group" style="margin-bottom: 1rem;">
+                <label class="form-label">Description *</label>
+                <textarea id="edit_event_desc" name="description" class="form-control" rows="3" required></textarea>
+            </div>
+
+            <div class="form-grid" style="margin-bottom: 1.5rem;">
+                <div class="form-group">
+                    <label class="form-label">Capacity</label>
+                    <input type="number" id="edit_event_capacity" name="capacity" class="form-control">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Status</label>
+                    <select id="edit_event_status" name="status" class="form-control">
+                        <option value="Upcoming">Upcoming</option>
+                        <option value="Completed">Completed</option>
+                        <option value="Cancelled">Cancelled</option>
+                    </select>
+                </div>
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; gap: 0.75rem;">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('editEventModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary btn-glow">Update Event</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL: SCHEDULE INTERVIEW FOR STUDENT SELECTION -->
+<div id="scheduleInterviewModal" class="modal-backdrop">
+    <div class="modal-box">
+        <div class="modal-header">
+            <h3 style="font-size: 1.35rem; font-weight: 700; display: flex; align-items: center; gap: 0.5rem;">
+                <i class="fa-solid fa-calendar-check" style="color: #c084fc;"></i> Schedule Student Interview
+            </h3>
+            <button class="modal-close" onclick="closeModal('scheduleInterviewModal')">&times;</button>
+        </div>
+
+        <form id="scheduleInterviewForm" method="POST">
+            <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-glass); border-radius: var(--radius-sm); padding: 0.85rem; margin-bottom: 1.25rem;">
+                <div style="font-weight: 700; font-size: 1.05rem;" id="interview_student_name">Student Name</div>
+                <div style="font-size: 0.85rem; color: var(--text-secondary);" id="interview_club_name">Club Name</div>
+            </div>
+
+            <div class="form-grid" style="margin-bottom: 1rem;">
+                <div class="form-group">
+                    <label class="form-label"><i class="fa-regular fa-calendar"></i> Interview Date *</label>
+                    <input type="date" id="schedule_interview_date" name="interview_date" class="form-control" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label"><i class="fa-regular fa-clock"></i> Interview Time *</label>
+                    <input type="text" id="schedule_interview_time" name="interview_time" class="form-control" placeholder="e.g. 04:30 PM" required>
+                </div>
+            </div>
+
+            <div class="form-group" style="margin-bottom: 1rem;">
+                <label class="form-label"><i class="fa-solid fa-location-dot"></i> Venue / Room / Meet Link *</label>
+                <input type="text" id="schedule_interview_venue" name="interview_venue" class="form-control" placeholder="e.g. Lab 402, Central Tech Council Room or Google Meet" required>
+            </div>
+
+            <div class="form-group" style="margin-bottom: 1.5rem;">
+                <label class="form-label"><i class="fa-solid fa-comment-dots"></i> Instructions for Student (Optional)</label>
+                <textarea id="schedule_interview_notes" name="interview_notes" class="form-control" rows="2" placeholder="e.g. Please bring your laptop with resume or project demo..."></textarea>
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; gap: 0.75rem;">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('scheduleInterviewModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary btn-glow" style="background: linear-gradient(135deg, #7c3aed, #4f46e5);">
+                    <i class="fa-solid fa-paper-plane"></i> Confirm & Notify User
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function openInterviewModal(reg) {
+        document.getElementById('scheduleInterviewForm').action = "/admin/registrations/" + reg.reg_id + "/schedule_interview";
+        document.getElementById('interview_student_name').innerHTML = '<i class="fa-solid fa-user-graduate"></i> ' + reg.student_name + ' (' + reg.roll_no + ')';
+        document.getElementById('interview_club_name').innerHTML = 'Target Club: <strong>' + reg.club_name + '</strong>';
+        document.getElementById('schedule_interview_date').value = reg.interview_date || '';
+        document.getElementById('schedule_interview_time').value = reg.interview_time || '';
+        document.getElementById('schedule_interview_venue').value = reg.interview_venue || 'College Tech Council Room';
+        document.getElementById('schedule_interview_notes').value = reg.interview_notes || '';
+        openModal('scheduleInterviewModal');
+    }
+
+    function populateEditClub(club) {
+        document.getElementById('editClubForm').action = "/admin/clubs/" + club.id + "/edit";
+        document.getElementById('edit_club_name').value = club.name || '';
+        document.getElementById('edit_club_category').value = club.category || '';
+        document.getElementById('edit_club_desc').value = club.description || '';
+        document.getElementById('edit_club_faculty').value = club.faculty_coordinator || '';
+        document.getElementById('edit_club_faculty_phone').value = club.faculty_phone || '';
+        document.getElementById('edit_club_student').value = club.student_coordinator || '';
+        document.getElementById('edit_club_student_phone').value = club.student_phone || '';
+        document.getElementById('edit_club_email').value = club.email || '';
+        document.getElementById('edit_club_schedule').value = club.meeting_schedule || '';
+        document.getElementById('edit_club_icon').value = club.icon || 'fa-users';
+        document.getElementById('edit_club_image').value = club.image_url || '';
+        openModal('editClubModal');
+    }
+
+    function populateEditEvent(event) {
+        document.getElementById('editEventForm').action = "/admin/events/" + event.id + "/edit";
+        document.getElementById('edit_event_club').value = event.club_id;
+        document.getElementById('edit_event_title').value = event.title || '';
+        document.getElementById('edit_event_date').value = event.date || '';
+        document.getElementById('edit_event_time').value = event.time || '';
+        document.getElementById('edit_event_venue').value = event.venue || '';
+        document.getElementById('edit_event_speaker').value = event.speaker || '';
+        document.getElementById('edit_event_desc').value = event.description || '';
+        document.getElementById('edit_event_capacity').value = event.capacity || 100;
+        document.getElementById('edit_event_status').value = event.status || 'Upcoming';
+        openModal('editEventModal');
+    }
+</script>
+{% endblock %}

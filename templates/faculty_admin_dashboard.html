@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Faculty Administration Console - VIT Club Hub</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261207_v2">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @media (max-width: 960px) { .fa-grid-2 { grid-template-columns: 1fr !important; } }
+    </style>
+</head>
+<body style="margin: 0; background-color: #F8FAFC; color: #1E293B; font-family: 'Plus Jakarta Sans', sans-serif;">
+    <div style="display: flex; min-height: 100vh;">
+        {% include 'components/faculty_sidebar.html' %}
+
+        <main style="flex: 1; min-width: 0; overflow-y: auto;">
+            {% set page_breadcrumb = 'Admin Dashboard' %}
+            {% set page_title = 'Faculty Administration Console' %}
+            {% set page_subtitle = 'Club Management, Student & President Administration, Requirement Approval, Application Management & Messaging.' %}
+            {% include 'components/faculty_topbar.html' %}
+
+            <div style="padding: 2rem;">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                  {% if messages %}{% for category, message in messages %}
+                    <div style="padding: 1rem 1.25rem; border-radius: 12px; margin-bottom: 1.5rem; font-size: 0.88rem; font-weight: 600; background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE;">{{ message }}</div>
+                  {% endfor %}{% endif %}
+                {% endwith %}
+
+                <!-- HERO BANNER (Clean Admin Quick Actions Only) -->
+                <div class="ds-hero" style="margin-bottom: 1.75rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+                    <div>
+                        <span class="ds-badge" style="background: rgba(255,255,255,0.16); color:#FFF; border:1px solid rgba(255,255,255,0.22);">Institutional Governance</span>
+                        <h1 style="font-size: 1.55rem; font-weight: 800; margin: 0.5rem 0 0.25rem 0; color:#FFF;">Welcome, {{ admin.full_name }}</h1>
+                        <p style="margin: 0; color: rgba(255,255,255,0.88); font-size: 0.84rem;">{{ admin.email }} &bull; Approved Clubs: {{ approved_clubs }} / {{ total_clubs }}</p>
+                    </div>
+                    <div style="display: flex; gap: 0.6rem; flex-wrap: wrap;">
+                        <a href="{{ url_for('admin_presidents') }}" class="ds-btn" style="background: #FFFFFF; color: #111827;">President Apps ({{ pending_pres_apps|length }})</a>
+                        <a href="{{ url_for('admin_leadership') }}" class="ds-btn" style="background: rgba(255,255,255,0.16); color: #FFF; border: 1px solid rgba(255,255,255,0.3);">Coordinators</a>
+                        <a href="{{ url_for('admin_requirements') }}" class="ds-btn" style="background: rgba(255,255,255,0.16); color: #FFF; border: 1px solid rgba(255,255,255,0.3);">Requirements ({{ pending_reqs|length if pending_reqs is defined else 0 }})</a>
+                        <a href="{{ url_for('admin_recruitment') }}" class="ds-btn" style="background: rgba(255,255,255,0.16); color: #FFF; border: 1px solid rgba(255,255,255,0.3);">Recruitment</a>
+                        <a href="{{ url_for('admin_reports') }}" class="ds-btn" style="background: rgba(255,255,255,0.16); color: #FFF; border: 1px solid rgba(255,255,255,0.3);">Reports</a>
+                        <a href="{{ url_for('admin_analytics') }}" class="ds-btn" style="background: rgba(255,255,255,0.16); color: #FFF; border: 1px solid rgba(255,255,255,0.3);">Analytics</a>
+                    </div>
+                </div>
+
+                <!-- 8 FOCUSED METRICS -->
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 1rem; margin-bottom: 1.75rem;">
+                    <div class="ds-stat-card"><div><div style="font-size:0.72rem;font-weight:700;color:#64748B;text-transform:uppercase;">Total Clubs</div><div style="font-size:1.65rem;font-weight:800;color:#111827;">{{ total_clubs }}</div></div><div class="ds-stat-icon" style="background:#EFF6FF;color:#2563EB;"><i class="fa-solid fa-building-columns"></i></div></div>
+                    <div class="ds-stat-card"><div><div style="font-size:0.72rem;font-weight:700;color:#64748B;text-transform:uppercase;">Approved Clubs</div><div style="font-size:1.65rem;font-weight:800;color:#16A34A;">{{ approved_clubs }}</div></div><div class="ds-stat-icon" style="background:#DCFCE7;color:#16A34A;"><i class="fa-solid fa-circle-check"></i></div></div>
+                    <div class="ds-stat-card"><div><div style="font-size:0.72rem;font-weight:700;color:#64748B;text-transform:uppercase;">Club Presidents</div><div style="font-size:1.65rem;font-weight:800;color:#111827;">{{ total_presidents }}</div></div><div class="ds-stat-icon" style="background:#FEF3C7;color:#D97706;"><i class="fa-solid fa-crown"></i></div></div>
+                    <div class="ds-stat-card"><div><div style="font-size:0.72rem;font-weight:700;color:#64748B;text-transform:uppercase;">Active Secretaries</div><div style="font-size:1.65rem;font-weight:800;color:#111827;">{{ total_secretaries }}</div></div><div class="ds-stat-icon" style="background:#EEF2FF;color:#4F46E5;"><i class="fa-solid fa-clipboard-list"></i></div></div>
+                    <div class="ds-stat-card"><div><div style="font-size:0.72rem;font-weight:700;color:#64748B;text-transform:uppercase;">Active Coordinators</div><div style="font-size:1.65rem;font-weight:800;color:#111827;">{{ total_coordinators }}</div></div><div class="ds-stat-icon" style="background:#ECFEFF;color:#06B6D4;"><i class="fa-solid fa-users-gear"></i></div></div>
+                    <div class="ds-stat-card"><div><div style="font-size:0.72rem;font-weight:700;color:#64748B;text-transform:uppercase;">Active Volunteers</div><div style="font-size:1.65rem;font-weight:800;color:#16A34A;">{{ total_volunteers }}</div></div><div class="ds-stat-icon" style="background:#DCFCE7;color:#16A34A;"><i class="fa-solid fa-hand-holding-heart"></i></div></div>
+                    <div class="ds-stat-card"><div><div style="font-size:0.72rem;font-weight:700;color:#64748B;text-transform:uppercase;">Registered Students</div><div style="font-size:1.65rem;font-weight:800;color:#111827;">{{ total_students }}</div></div><div class="ds-stat-icon" style="background:#EFF6FF;color:#2563EB;"><i class="fa-solid fa-user-graduate"></i></div></div>
+                    <div class="ds-stat-card"><div><div style="font-size:0.72rem;font-weight:700;color:#64748B;text-transform:uppercase;">Pending Applications</div><div style="font-size:1.65rem;font-weight:800;color:#DC2626;">{{ pending_applications }}</div></div><div class="ds-stat-icon" style="background:#FEE2E2;color:#DC2626;"><i class="fa-solid fa-file-signature"></i></div></div>
+                </div>
+
+                <!-- PENDING PRESIDENT APPLICATIONS & PENDING REQUIREMENT APPROVALS -->
+                <div class="fa-grid-2" style="display: grid; grid-template-columns: 1.15fr 1fr; gap: 1.5rem; margin-bottom: 1.75rem;">
+                    <div style="background: #FFFFFF; border-radius: 16px; border: 1px solid #E2E8F0; padding: 1.35rem;">
+                        <h4 style="margin: 0 0 1rem 0; font-weight: 800; color: #0F172A;">Pending President &amp; Requirement Approvals</h4>
+                        <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+                            {% for pa in pending_pres_apps %}
+                            <div style="background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 10px; padding: 0.85rem; display: flex; justify-content: space-between; align-items: center; gap: 0.75rem;">
+                                <div>
+                                    <div style="font-size: 0.7rem; font-weight: 800; color: #1D4ED8; text-transform: uppercase;">Student Application for President</div>
+                                    <div style="font-weight: 700; color: #0F172A; font-size: 0.88rem;">{{ pa.student_name }} ({{ pa.roll_no }}) &rarr; {{ pa.club_name }}</div>
+                                </div>
+                                <a href="{{ url_for('admin_presidents') }}" style="background: #1D4ED8; color: #FFF; padding: 0.4rem 0.75rem; border-radius: 8px; font-size: 0.75rem; font-weight: 700; text-decoration: none;">Review</a>
+                            </div>
+                            {% endfor %}
+
+                            {% if pending_reqs is defined %}
+                            {% for pr in pending_reqs %}
+                            <div style="background: #FEF3C7; border: 1px solid #FDE68A; border-radius: 10px; padding: 0.85rem; display: flex; justify-content: space-between; align-items: center; gap: 0.75rem;">
+                                <div>
+                                    <div style="font-size: 0.7rem; font-weight: 800; color: #B45309; text-transform: uppercase;">Forwarded Requirement ({{ pr.club_name }})</div>
+                                    <div style="font-weight: 700; color: #0F172A; font-size: 0.88rem;">{{ pr.title }} ({{ pr.position_type }}) &bull; By {{ pr.creator_name }}</div>
+                                </div>
+                                <a href="{{ url_for('admin_requirements') }}" style="background: #D97706; color: #FFF; padding: 0.4rem 0.75rem; border-radius: 8px; font-size: 0.75rem; font-weight: 700; text-decoration: none;">Approve</a>
+                            </div>
+                            {% endfor %}
+                            {% endif %}
+
+                            {% if not pending_pres_apps and (pending_reqs is not defined or not pending_reqs) %}
+                            <div style="padding: 1.25rem; text-align: center; color: #64748B;">No pending President applications or Requirement approvals.</div>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div style="background: #FFFFFF; border-radius: 16px; border: 1px solid #E2E8F0; padding: 1.35rem;">
+                        <h4 style="margin: 0 0 1rem 0; font-weight: 800; color: #0F172A;">Club Distribution by Category</h4>
+                        <canvas id="catChart" height="145"></canvas>
+                    </div>
+                </div>
+
+                <!-- COMPLETE CLUB STRUCTURE DIRECTORY -->
+                <div style="background: #FFFFFF; border-radius: 16px; border: 1px solid #E2E8F0; overflow: hidden;">
+                    <div style="padding: 1.15rem 1.35rem; border-bottom: 1px solid #E2E8F0; display: flex; justify-content: space-between; align-items: center;">
+                        <h4 style="margin: 0; font-weight: 800; color: #0F172A;">Clubs &amp; Leadership Directory</h4>
+                        <a href="{{ url_for('admin_clubs') }}" style="color: #2563EB; font-size: 0.8rem; font-weight: 700; text-decoration: none;">Manage All Clubs &rarr;</a>
+                    </div>
+                    <div style="overflow-x: auto;">
+                        <table class="fa-table">
+                            <thead><tr><th>Club Name</th><th>Category</th><th>President</th><th>Secretary</th><th>Coordinators</th><th>Volunteers</th><th>Status</th></tr></thead>
+                            <tbody>
+                                {% for t in club_teams %}
+                                <tr>
+                                    <td style="font-weight: 800; color: #0F172A;">{{ t.club_name }}</td>
+                                    <td>{{ t.category }}</td>
+                                    <td style="font-weight: 700; color: #1D4ED8;">{{ t.president_name }}</td>
+                                    <td style="font-weight: 700; color: #059669;">{{ t.secretary_name }}</td>
+                                    <td><span style="background:#EFF6FF;color:#1D4ED8;padding:0.2rem 0.55rem;border-radius:6px;font-weight:700;font-size:0.75rem;">{{ t.coord_count }} Active</span></td>
+                                    <td><span style="background:#DCFCE7;color:#15803D;padding:0.2rem 0.55rem;border-radius:6px;font-weight:700;font-size:0.75rem;">{{ t.volunteer_count }} Active</span></td>
+                                    <td><span style="background:{{ '#DCFCE7' if 'Active' in (t.verification_status or '') else '#FEF3C7' }};color:{{ '#15803D' if 'Active' in (t.verification_status or '') else '#B45309' }};padding:0.2rem 0.6rem;border-radius:9999px;font-size:0.72rem;font-weight:700;">{{ t.verification_status or 'Pending' }}</span></td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+    <script>
+        new Chart(document.getElementById('catChart'), {
+            type: 'bar',
+            data: { labels: {{ cat_counts.keys()|list|tojson }}, datasets: [{ label: 'Clubs', data: {{ cat_counts.values()|list|tojson }}, backgroundColor: ['#1D4ED8','#7C3AED','#059669','#D97706','#0284C7'], borderRadius: 6 }] },
+            options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } }
+        });
+    </script>
+</body>
+</html>

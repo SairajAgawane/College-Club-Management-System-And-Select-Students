@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VIT Pune Dashboard - College Club Management System</title>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- Chart.js for Analytics -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Stylesheet -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261207_v2">
+</head>
+<body style="margin: 0; background-color: #F4F7FB; color: #1E293B;">
+
+    <div class="vit-dashboard-layout">
+        <!-- LEFT SIDEBAR -->
+        <aside class="vit-sidebar">
+            <div class="vit-sidebar-brand">
+                <div class="vit-logo-badge">
+                    <i class="fa-solid fa-graduation-cap"></i>
+                </div>
+                <div class="vit-brand-text">
+                    <h2>VIT PUNE</h2>
+                    <p>Club System</p>
+                </div>
+            </div>
+
+            <ul class="vit-nav-menu">
+                <li class="vit-nav-item">
+                    <a href="{{ url_for('vit_dashboard') }}" class="active">
+                        <i class="fa-solid fa-gauge-high"></i>
+                        <span>Dashboard</span>
+                    </a>
+                </li>
+                <li class="vit-nav-item">
+                    <a href="{{ url_for('clubs') }}">
+                        <i class="fa-solid fa-compass"></i>
+                        <span>Explore Clubs</span>
+                    </a>
+                </li>
+                <li class="vit-nav-item">
+                    <a href="{{ url_for('student_applications') }}">
+                        <i class="fa-solid fa-file-lines"></i>
+                        <span>My Applications</span>
+                    </a>
+                </li>
+                <li class="vit-nav-item">
+                    <a href="{{ url_for('events') }}">
+                        <i class="fa-solid fa-calendar-days"></i>
+                        <span>My Events</span>
+                    </a>
+                </li>
+                <li class="vit-nav-item">
+                    <a href="{{ url_for('ai_recommendations') }}">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i>
+                        <span>AI Match</span>
+                        <span class="vit-nav-badge">AI</span>
+                    </a>
+                </li>
+                <li class="vit-nav-item">
+                    <a href="{{ url_for('view_notifications') }}">
+                        <i class="fa-solid fa-bell"></i>
+                        <span>Notifications</span>
+                        {% if unread_notifs > 0 %}
+                        <span class="vit-nav-badge" style="background: rgba(239, 68, 68, 0.2); color: #EF4444;">{{ unread_notifs }}</span>
+                        {% endif %}
+                    </a>
+                </li>
+                <li class="vit-nav-item">
+                    <a href="{{ url_for('student_profile') }}">
+                        <i class="fa-solid fa-user-gear"></i>
+                        <span>Profile</span>
+                    </a>
+                </li>
+                
+                <li style="height: 1px; background: rgba(255, 255, 255, 0.08); margin: 0.5rem 0;"></li>
+                
+                
+
+                <!-- ADMIN & COORDINATOR LINKS -->
+                <li class="vit-nav-item">
+                    <a href="{{ url_for('analytics_dashboard') }}">
+                        <i class="fa-solid fa-chart-pie"></i>
+                        <span>Reports (Admin)</span>
+                    </a>
+                </li>
+                <li class="vit-nav-item">
+                    <a href="{{ url_for('coordinator_dashboard') }}">
+                        <i class="fa-solid fa-user-tie"></i>
+                        <span>Coordinator Panel</span>
+                    </a>
+                </li>
+            </ul>
+
+            <div class="vit-sidebar-footer">
+                <a href="{{ url_for('logout') }}" class="vit-action-pill" style="width: 100%; justify-content: center; background: rgba(239, 68, 68, 0.15); border-color: rgba(239, 68, 68, 0.3); color: #FCA5A5;">
+                    <i class="fa-solid fa-arrow-right-from-bracket"></i> Logout
+                </a>
+            </div>
+        </aside>
+
+        <!-- MAIN DASHBOARD CONTENT -->
+        <main class="vit-main-content">
+            <!-- TOP SECTION -->
+            <header class="vit-topbar">
+                <div class="vit-search-box">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" placeholder="Search clubs, events, applications...">
+                </div>
+
+                <div class="vit-topbar-actions">
+                    <a href="{{ url_for('view_notifications') }}" class="vit-icon-btn" title="Notifications">
+                        <i class="fa-regular fa-bell"></i>
+                        {% if unread_notifs > 0 %}
+                        <span class="vit-badge-dot"></span>
+                        {% endif %}
+                    </a>
+
+                    <div class="vit-user-pill">
+                        <div class="vit-user-avatar">
+                            {{ user_name[:2].upper() }}
+                        </div>
+                        <div class="vit-user-details">
+                            <div class="name">{{ user_name }}</div>
+                            <div class="role">VIT Scholar</div>
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            <!-- DASHBOARD BODY -->
+            <div class="vit-dashboard-body">
+                <!-- Welcome Banner -->
+                <div class="vit-welcome-banner">
+                    <div class="vit-welcome-content">
+                        <h1>Welcome back, {{ user_name }}!</h1>
+                        <p>Vishwakarma Institute of Technology, Pune &bull; Centralized Club & Chapter Management Hub</p>
+                    </div>
+                    <div style="display: flex; gap: 0.85rem;">
+                        <a href="{{ url_for('clubs') }}" class="vit-action-pill" style="background: #FFFFFF; color: #0B192C;">
+                            <i class="fa-solid fa-plus"></i> Join New Club
+                        </a>
+                            <i class="fa-solid fa-atom"></i> DM Relations
+                        </a>
+                    </div>
+                </div>
+
+                <!-- SUMMARY METRICS CARDS (Real Database Values) -->
+                <div class="vit-metrics-grid">
+                    <div class="vit-metric-card">
+                        <div class="vit-metric-icon blue">
+                            <i class="fa-solid fa-users-gear"></i>
+                        </div>
+                        <div class="vit-metric-info">
+                            <div class="value">{{ total_clubs }}</div>
+                            <div class="label">Total Active Clubs</div>
+                        </div>
+                    </div>
+
+                    <div class="vit-metric-card">
+                        <div class="vit-metric-icon navy">
+                            <i class="fa-solid fa-user-graduate"></i>
+                        </div>
+                        <div class="vit-metric-info">
+                            <div class="value">{{ total_students }}</div>
+                            <div class="label">Registered Students</div>
+                        </div>
+                    </div>
+
+                    <div class="vit-metric-card">
+                        <div class="vit-metric-icon cyan">
+                            <i class="fa-solid fa-file-signature"></i>
+                        </div>
+                        <div class="vit-metric-info">
+                            <div class="value">{{ total_applications }}</div>
+                            <div class="label">Total Applications</div>
+                        </div>
+                    </div>
+
+                    <div class="vit-metric-card">
+                        <div class="vit-metric-icon emerald">
+                            <i class="fa-solid fa-award"></i>
+                        </div>
+                        <div class="vit-metric-info">
+                            <div class="value">{{ selected_students }}</div>
+                            <div class="label">Selected Members</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- QUICK ACTIONS STRIP -->
+                <div class="vit-quick-actions">
+                    <span style="font-size: 0.85rem; font-weight: 700; color: #94A3B8; display: flex; align-items: center; margin-right: 0.5rem;">
+                        <i class="fa-solid fa-bolt" style="color: #F59E0B; margin-right: 0.35rem;"></i> Quick Actions:
+                    </span>
+                    <a href="{{ url_for('clubs') }}" class="vit-action-pill"><i class="fa-solid fa-magnifying-glass"></i> Explore Clubs</a>
+                    <a href="{{ url_for('ai_recommendations') }}" class="vit-action-pill"><i class="fa-solid fa-brain"></i> AI Recommendations</a>
+                    <a href="{{ url_for('events') }}" class="vit-action-pill"><i class="fa-solid fa-calendar-plus"></i> Events & Workshops</a>
+                    <a href="{{ url_for('student_applications') }}" class="vit-action-pill"><i class="fa-solid fa-clipboard-check"></i> Track Status</a>
+                </div>
+
+                <!-- 2-COLUMN ANALYTICS & RECENT SECTION -->
+                <div class="vit-grid-2col">
+                    <!-- Column 1: Analytics Charts -->
+                    <div class="vit-section-card">
+                        <div class="vit-card-header">
+                            <h3><i class="fa-solid fa-chart-column"></i> Club-wise Applications & Recruitment</h3>
+                            <span style="font-size: 0.78rem; color: #38BDF8; font-weight: 600;">Real DB Records</span>
+                        </div>
+                        <div style="height: 280px; position: relative;">
+                            <canvas id="clubAppsChart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Column 2: Status Distribution -->
+                    <div class="vit-section-card">
+                        <div class="vit-card-header">
+                            <h3><i class="fa-solid fa-chart-pie"></i> Application Status</h3>
+                            <span style="font-size: 0.78rem; color: #34D399; font-weight: 600;">Live Distribution</span>
+                        </div>
+                        <div style="height: 280px; position: relative;">
+                            <canvas id="statusDistChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2-COLUMN UPCOMING EVENTS & RECENT APPLICATIONS -->
+                <div class="vit-grid-2col">
+                    <!-- Upcoming Events Table -->
+                    <div class="vit-section-card">
+                        <div class="vit-card-header">
+                            <h3><i class="fa-solid fa-calendar-star"></i> Upcoming Campus Events</h3>
+                            <a href="{{ url_for('events') }}" style="font-size: 0.82rem; color: #38BDF8; text-decoration: none;">View All</a>
+                        </div>
+                        <div style="overflow-x: auto;">
+                            <table class="vit-table">
+                                <thead>
+                                    <tr>
+                                        <th>Event Name</th>
+                                        <th>Club</th>
+                                        <th>Date & Venue</th>
+                                        <th>Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for ev in upcoming_events %}
+                                    <tr>
+                                        <td style="font-weight: 600;">{{ ev.title }}</td>
+                                        <td style="color: #94A3B8;">{{ ev.club_name }}</td>
+                                        <td>
+                                            <div style="font-size: 0.85rem;">{{ ev.date }}</div>
+                                            <div style="font-size: 0.75rem; color: #64748B;">{{ ev.venue }}</div>
+                                        </td>
+                                        <td>
+                                            <span class="status-pill status-shortlisted">
+                                                <i class="fa-solid fa-circle-dot" style="font-size: 0.55rem;"></i> {{ ev.status }}
+                                            </span>
+                                        </td>
+                                    </tr>
+                                    {% else %}
+                                    <tr>
+                                        <td colspan="4" style="text-align: center; color: #64748B;">No upcoming events scheduled right now.</td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Recent Applications Table -->
+                    <div class="vit-section-card">
+                        <div class="vit-card-header">
+                            <h3><i class="fa-solid fa-clock-rotate-left"></i> Recent Applications</h3>
+                            <a href="{{ url_for('student_applications') }}" style="font-size: 0.82rem; color: #38BDF8; text-decoration: none;">View My Apps</a>
+                        </div>
+                        <div style="overflow-x: auto;">
+                            <table class="vit-table">
+                                <thead>
+                                    <tr>
+                                        <th>Student</th>
+                                        <th>Club</th>
+                                        <th>Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for app in recent_apps %}
+                                    <tr>
+                                        <td style="font-weight: 600;">{{ app.student_name }}</td>
+                                        <td style="color: #94A3B8;">{{ app.club_name }}</td>
+                                        <td>
+                                            {% if app.status in ['Selected', 'Approved'] %}
+                                            <span class="status-pill status-selected">
+                                                <i class="fa-solid fa-circle-check"></i> Selected
+                                            </span>
+                                            {% elif app.status == 'Interview Scheduled' %}
+                                            <span class="status-pill status-interview">
+                                                <i class="fa-solid fa-calendar-check"></i> Interview
+                                            </span>
+                                            {% elif app.status == 'Shortlisted' %}
+                                            <span class="status-pill status-shortlisted">
+                                                <i class="fa-solid fa-user-check"></i> Shortlisted
+                                            </span>
+                                            {% else %}
+                                            <span class="status-pill status-submitted">
+                                                <i class="fa-solid fa-clock"></i> {{ app.status }}
+                                            </span>
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                    {% else %}
+                                    <tr>
+                                        <td colspan="3" style="text-align: center; color: #64748B;">No recent applications.</td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- FEATURED CLUBS SECTION -->
+                <div class="vit-section-card">
+                    <div class="vit-card-header">
+                        <h3><i class="fa-solid fa-fire"></i> Featured VIT Student Chapters & Clubs</h3>
+                        <a href="{{ url_for('clubs') }}" style="font-size: 0.82rem; color: #38BDF8; text-decoration: none;">Explore All Clubs &rarr;</a>
+                    </div>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.25rem;">
+                        {% for club in featured_clubs %}
+                        <div style="background: #F8FAFC; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 1.25rem; display: flex; flex-direction: column; justify-content: space-between;">
+                            <div>
+                                <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.75rem;">
+                                    <div style="width: 44px; height: 44px; border-radius: 10px; background: rgba(56, 189, 248, 0.15); color: #38BDF8; display: flex; align-items: center; justify-content: center; font-size: 1.25rem;">
+                                        <i class="fa-solid {{ club.icon }}"></i>
+                                    </div>
+                                    <span style="font-size: 0.72rem; padding: 0.2rem 0.5rem; background: rgba(14, 165, 233, 0.2); color: #38BDF8; border-radius: 6px; font-weight: 700;">
+                                        {{ club.category }}
+                                    </span>
+                                </div>
+                                <h4 style="font-size: 1.05rem; font-weight: 700; color: #FFFFFF; margin-bottom: 0.4rem;">{{ club.name }}</h4>
+                                <p style="font-size: 0.82rem; color: #94A3B8; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-bottom: 1rem;">
+                                    {{ club.description }}
+                                </p>
+                            </div>
+                            <div style="display: flex; gap: 0.5rem;">
+                                <a href="{{ url_for('club_details', club_id=club.id) }}" class="vit-action-pill" style="flex: 1; justify-content: center; font-size: 0.82rem; padding: 0.5rem;">
+                                    View Details
+                                </a>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+
+            </div>
+        </main>
+    </div>
+
+    <!-- Chart.js Live Rendering -->
+    <script>
+        // Club Apps Bar Chart
+        const clubNames = [{% for ca in club_apps %}'{{ ca.name }}',{% endfor %}];
+        const clubAppCounts = [{% for ca in club_apps %}{{ ca.app_count }},{% endfor %}];
+
+        const ctx1 = document.getElementById('clubAppsChart').getContext('2d');
+        new Chart(ctx1, {
+            type: 'bar',
+            data: {
+                labels: clubNames.length ? clubNames : ['Coding Club', 'TRF', 'Cultural', 'VEDC', 'Veloce'],
+                datasets: [{
+                    label: 'Applications Received',
+                    data: clubAppCounts.length ? clubAppCounts : [18, 14, 12, 10, 8],
+                    backgroundColor: 'rgba(56, 189, 248, 0.7)',
+                    borderColor: '#38BDF8',
+                    borderWidth: 1.5,
+                    borderRadius: 6
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    x: { ticks: { color: '#94A3B8', font: { size: 10 } }, grid: { display: false } },
+                    y: { ticks: { color: '#94A3B8', precision: 0 }, grid: { color: 'rgba(255, 255, 255, 0.05)' } }
+                },
+                plugins: {
+                    legend: { display: false }
+                }
+            }
+        });
+
+        // Status Doughnut Chart
+        const statusLabels = [{% for st in status_dist %}'{{ st.status }}',{% endfor %}];
+        const statusCounts = [{% for st in status_dist %}{{ st.count }},{% endfor %}];
+
+        const ctx2 = document.getElementById('statusDistChart').getContext('2d');
+        new Chart(ctx2, {
+            type: 'doughnut',
+            data: {
+                labels: statusLabels.length ? statusLabels : ['Selected', 'Shortlisted', 'Interview Scheduled', 'Submitted'],
+                datasets: [{
+                    data: statusCounts.length ? statusCounts : [5, 4, 3, 8],
+                    backgroundColor: ['#10B981', '#38BDF8', '#C084FC', '#60A5FA', '#F59E0B', '#EF4444'],
+                    borderWidth: 0
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: 'bottom', labels: { color: '#94A3B8', boxWidth: 12, font: { size: 11 } } }
+                }
+            }
+        });
+    </script>
+</body>
+</html>

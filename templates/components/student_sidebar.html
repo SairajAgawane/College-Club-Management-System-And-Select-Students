@@ -1,0 +1,54 @@
+<!-- Unified Student Portal Sidebar (#111827) -->
+<aside class="vit-sidebar">
+    <div class="vit-sidebar-brand" style="padding: 1.35rem 1.2rem; display: flex; align-items: center; gap: 0.85rem;">
+        <div style="width: 42px; height: 42px; border-radius: 12px; background: linear-gradient(135deg, #2563EB, #4F46E5); display: flex; align-items: center; justify-content: center; color: #FFF; font-size: 1.15rem; flex-shrink: 0;">
+            <i class="fa-solid fa-graduation-cap"></i>
+        </div>
+        <div>
+            <h2 style="font-size: 0.96rem; font-weight: 800; color: #FFFFFF; margin: 0;">STUDENT PORTAL</h2>
+            <p style="font-size: 0.72rem; color: #06B6D4; margin: 0; font-weight: 700;">VIT Club Hub</p>
+        </div>
+    </div>
+
+    <ul class="vit-nav-menu">
+        <li class="vit-nav-item"><a href="{{ url_for('student_dashboard') }}" class="vit-nav-link {{ 'active' if active_page == 'dashboard' else '' }}"><i class="fa-solid fa-th-large vit-nav-icon"></i><span>Dashboard</span></a></li>
+        <li class="vit-nav-item"><a href="{{ url_for('explore_clubs_page') }}" class="vit-nav-link {{ 'active' if active_page == 'explore_clubs' else '' }}"><i class="fa-solid fa-building-columns vit-nav-icon"></i><span>All Clubs</span></a></li>
+        <li class="vit-nav-item"><a href="{{ url_for('student_eligible_positions') }}" class="vit-nav-link {{ 'active' if active_page == 'eligible_positions' else '' }}"><i class="fa-solid fa-briefcase vit-nav-icon"></i><span>Club Requirements</span></a></li>
+        <li class="vit-nav-item"><a href="{{ url_for('my_applications_page') }}" class="vit-nav-link {{ 'active' if active_page == 'applications' else '' }}"><i class="fa-solid fa-file-signature vit-nav-icon"></i><span>My Applications</span></a></li>
+        <li class="vit-nav-item">
+            <a href="{{ url_for('student_messages') }}" class="vit-nav-link {{ 'active' if active_page == 'messages' else '' }}">
+                <i class="fa-solid fa-envelope vit-nav-icon"></i><span>Messages</span>
+                {% if unread_msgs_count is defined and unread_msgs_count > 0 %}
+                <span style="margin-left:auto;background:#16A34A;color:#FFF;font-size:0.7rem;font-weight:800;padding:0.15rem 0.5rem;border-radius:999px;">{{ unread_msgs_count }}</span>
+                {% endif %}
+            </a>
+        </li>
+        <li class="vit-nav-item">
+            <a href="{{ url_for('student_notifications_page') }}" class="vit-nav-link {{ 'active' if active_page == 'notifications' else '' }}">
+                <i class="fa-solid fa-bell vit-nav-icon"></i><span>Notifications</span>
+                {% if unread_notifs_count is defined and unread_notifs_count > 0 %}
+                <span style="margin-left:auto;background:#2563EB;color:#FFF;font-size:0.7rem;font-weight:800;padding:0.15rem 0.5rem;border-radius:999px;">{{ unread_notifs_count }}</span>
+                {% endif %}
+            </a>
+        </li>
+        <li class="vit-nav-item"><a href="{{ url_for('my_profile_page') }}" class="vit-nav-link {{ 'active' if active_page == 'profile' else '' }}"><i class="fa-solid fa-file-pdf vit-nav-icon"></i><span>Profile &amp; Resume</span></a></li>
+        <li style="height: 1px; background: #1F2937; margin: 0.45rem 0.4rem;"></li>
+        <li class="vit-nav-item"><a href="{{ url_for('logout') }}" class="vit-nav-link" style="color: #F87171 !important;"><i class="fa-solid fa-right-from-bracket vit-nav-icon" style="color: #F87171 !important;"></i><span>Logout</span></a></li>
+    </ul>
+
+    <div class="vit-sidebar-footer" style="padding: 1rem 1.2rem;">
+        <div style="display: flex; align-items: center; gap: 0.75rem;">
+            <div style="width: 38px; height: 38px; border-radius: 50%; background: #1F2937; border: 2px solid #2563EB; overflow: hidden; display: flex; align-items: center; justify-content: center; font-weight: 800; color: #FFFFFF; flex-shrink: 0;">
+                {% if student and student['profile_picture'] %}
+                <img src="{{ url_for('static', filename=student['profile_picture'].replace('static/', '', 1)) }}" alt="Photo" style="width:100%;height:100%;object-fit:cover;">
+                {% else %}
+                {{ student['name'][:2].upper() if student and student['name'] else 'ST' }}
+                {% endif %}
+            </div>
+            <div style="overflow: hidden;">
+                <p style="margin: 0; font-size: 0.84rem; font-weight: 800; color: #FFFFFF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ student['name'] if student else 'Student' }}</p>
+                <p style="margin: 0; font-size: 0.72rem; color: #06B6D4 !important; font-weight: 600;">{{ norm_year or (student['year'] if student else '') }} &bull; {{ student['roll_no'] if student else '' }}</p>
+            </div>
+        </div>
+    </div>
+</aside>

@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Notifications - VIT Club Hub</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261207_v2">
+</head>
+<body style="margin: 0; background-color: #F8FAFC; color: #1E293B; font-family: 'Plus Jakarta Sans', sans-serif;">
+    <div class="vit-dashboard-layout">
+        {% include 'components/student_sidebar.html' %}
+
+        <main class="vit-main-content">
+            <header class="vit-topbar" style="background: #FFFFFF; border-bottom: 1px solid #E2E8F0; padding: 1.25rem 2rem; display: flex; justify-content: space-between; align-items: center;">
+                <div>
+                    <h2 style="font-size: 1.35rem; font-weight: 800; margin: 0;">Student Notifications</h2>
+                    <span style="font-size: 0.84rem; color: #64748B;">Application receipt, Coordinator views, interviews, and selection decisions.</span>
+                </div>
+                <form method="POST" action="{{ url_for('student_mark_all_notifs_read') }}">
+                    <button type="submit" style="background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE; padding: 0.55rem 1.1rem; border-radius: 10px; font-weight: 700; cursor: pointer;">Mark All Read</button>
+                </form>
+            </header>
+
+            <div class="vit-dashboard-body" style="padding: 2rem; max-width: 920px;">
+                {% if notifs %}
+                <div style="display: flex; flex-direction: column; gap: 0.85rem;">
+                    {% for n in notifs %}
+                    <div style="background: {% if not n['is_read'] %}#EFF6FF{% else %}#FFFFFF{% endif %}; border: 1px solid {% if not n['is_read'] %}#93C5FD{% else %}#E2E8F0{% endif %}; border-radius: 14px; padding: 1.1rem 1.3rem; display: flex; justify-content: space-between; align-items: center; gap: 1rem;">
+                        <div>
+                            <strong>{{ n['title'] }}</strong> <span style="font-size: 0.74rem; color: #64748B;">{{ (n['created_at']|string)[:16] }}</span>
+                            <p style="margin: 0.25rem 0 0 0; font-size: 0.86rem; color: #334155;">{{ n['message'] }}</p>
+                        </div>
+                        {% if not n['is_read'] %}
+                        <form method="POST" action="{{ url_for('student_mark_notif_read', notif_id=n['id']) }}">
+                            <button type="submit" style="background: #FFF; border: 1px solid #CBD5E1; padding: 0.4rem 0.8rem; border-radius: 8px; font-weight: 700; cursor: pointer;">Read</button>
+                        </form>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 16px; padding: 2.5rem; text-align: center; color: #64748B;">No notifications yet.</div>
+                {% endif %}
+            </div>
+        </main>
+    </div>
+</body>
+</html>

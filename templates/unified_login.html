@@ -1,0 +1,1084 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ClubHub - Premium Authentication Portal</title>
+    <!-- Modern Typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <!-- FontAwesome 6 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    
+    <style>
+        :root {
+            --font-main: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+            --glass-bg: rgba(15, 23, 42, 0.65);
+            --glass-border: rgba(255, 255, 255, 0.15);
+            --glass-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.1);
+            --faculty-color: #F59E0B;
+            --president-color: #3B82F6;
+            --secretary-color: #10B981;
+            --coordinator-color: #8B5CF6;
+            --student-color: #EC4899;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: var(--font-main);
+        }
+
+        body {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            background: #090D16 url("https://i.ibb.co/sGvhnym/colorful-abstract-background-23-2148461177.avif") no-repeat center center fixed;
+            background-size: cover;
+            color: #F8FAFC;
+            overflow-x: hidden;
+            padding: 1.5rem;
+        }
+
+        /* Subtle dark gradient overlay maintaining the colorful abstract aesthetics */
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(circle at 50% 20%, rgba(15, 23, 42, 0.45) 0%, rgba(10, 15, 30, 0.82) 100%);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        .auth-container {
+            position: relative;
+            z-index: 2;
+            width: 100%;
+            max-width: 1240px;
+            margin: 0 auto;
+        }
+
+        /* Top Brand Header */
+        .brand-header {
+            text-align: center;
+            margin-bottom: 2.25rem;
+            animation: fadeInDown 0.8s ease-out;
+        }
+
+        .brand-logo-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.65rem;
+            padding: 0.45rem 1.25rem;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 999px;
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            margin-bottom: 1rem;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+        }
+
+        .brand-logo-icon {
+            width: 26px;
+            height: 26px;
+            background: linear-gradient(135deg, #3B82F6, #EC4899);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.85rem;
+            color: #FFF;
+        }
+
+        .brand-logo-text {
+            font-size: 0.82rem;
+            font-weight: 800;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            color: #E2E8F0;
+        }
+
+        .main-heading {
+            font-size: 2.75rem;
+            font-weight: 900;
+            letter-spacing: -0.03em;
+            line-height: 1.15;
+            margin-bottom: 0.45rem;
+            background: linear-gradient(135deg, #FFFFFF 30%, #CBD5E1 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+
+        .brand-subtitle {
+            font-size: 1.1rem;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            color: #60A5FA;
+            margin-bottom: 0.4rem;
+        }
+
+        .brand-desc {
+            font-size: 0.95rem;
+            color: #94A3B8;
+            max-width: 620px;
+            margin: 0 auto;
+            line-height: 1.5;
+        }
+
+        /* Flash messages */
+        .toast-container {
+            max-width: 620px;
+            margin: 0 auto 1.5rem auto;
+        }
+
+        .toast-alert {
+            display: flex;
+            align-items: center;
+            gap: 0.85rem;
+            padding: 0.9rem 1.25rem;
+            border-radius: 14px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+            animation: slideInDown 0.4s ease;
+        }
+
+        .toast-danger {
+            background: rgba(239, 68, 68, 0.25);
+            border: 1px solid rgba(239, 68, 68, 0.4);
+            color: #FCA5A5;
+        }
+
+        .toast-warning {
+            background: rgba(245, 158, 11, 0.25);
+            border: 1px solid rgba(245, 158, 11, 0.4);
+            color: #FDE68A;
+        }
+
+        .toast-success {
+            background: rgba(16, 185, 129, 0.25);
+            border: 1px solid rgba(16, 185, 129, 0.4);
+            color: #A7F3D0;
+        }
+
+        /* VIEW 1: ROLE SELECTION GRID */
+        .role-selection-wrapper {
+            transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .roles-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 1.25rem;
+            margin-bottom: 2rem;
+        }
+
+        .role-card {
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 20px;
+            padding: 1.65rem 1.25rem;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.3);
+            cursor: pointer;
+            transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .role-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: var(--card-accent, #3B82F6);
+            opacity: 0.8;
+            transition: height 0.3s ease;
+        }
+
+        .role-card:hover {
+            transform: translateY(-8px);
+            border-color: rgba(255, 255, 255, 0.35);
+            box-shadow: 0 25px 45px -10px var(--card-glow, rgba(59, 130, 246, 0.35)), 0 0 25px rgba(255, 255, 255, 0.1);
+        }
+
+        .role-card:hover::before {
+            height: 6px;
+        }
+
+        .role-icon-box {
+            width: 54px;
+            height: 54px;
+            border-radius: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.4rem;
+            margin-bottom: 1.25rem;
+            background: var(--icon-bg, rgba(59, 130, 246, 0.15));
+            color: var(--card-accent, #3B82F6);
+            border: 1px solid var(--icon-border, rgba(59, 130, 246, 0.3));
+            transition: transform 0.3s ease;
+        }
+
+        .role-card:hover .role-icon-box {
+            transform: scale(1.1) rotate(4deg);
+        }
+
+        .role-title {
+            font-size: 1.15rem;
+            font-weight: 800;
+            color: #FFFFFF;
+            margin-bottom: 0.45rem;
+            letter-spacing: -0.01em;
+        }
+
+        .role-desc {
+            font-size: 0.82rem;
+            color: #94A3B8;
+            line-height: 1.45;
+            margin-bottom: 1.4rem;
+            flex-grow: 1;
+        }
+
+        .role-btn {
+            width: 100%;
+            padding: 0.75rem 1rem;
+            border-radius: 12px;
+            font-size: 0.85rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            color: #FFFFFF;
+            background: var(--btn-bg, #3B82F6);
+            border: none;
+            box-shadow: 0 4px 15px var(--btn-glow, rgba(59, 130, 246, 0.4));
+            cursor: pointer;
+            transition: all 0.25s ease;
+        }
+
+        .role-btn:hover {
+            filter: brightness(1.15);
+            transform: scale(1.02);
+        }
+
+        /* 5 Roles Specific Accent Colors */
+        .role-faculty {
+            --card-accent: #F59E0B;
+            --card-glow: rgba(245, 158, 11, 0.35);
+            --icon-bg: rgba(245, 158, 11, 0.15);
+            --icon-border: rgba(245, 158, 11, 0.35);
+            --btn-bg: linear-gradient(135deg, #F59E0B, #D97706);
+            --btn-glow: rgba(245, 158, 11, 0.4);
+        }
+
+        .role-president {
+            --card-accent: #3B82F6;
+            --card-glow: rgba(59, 130, 246, 0.35);
+            --icon-bg: rgba(59, 130, 246, 0.15);
+            --icon-border: rgba(59, 130, 246, 0.35);
+            --btn-bg: linear-gradient(135deg, #3B82F6, #1D4ED8);
+            --btn-glow: rgba(59, 130, 246, 0.4);
+        }
+
+        .role-secretary {
+            --card-accent: #10B981;
+            --card-glow: rgba(16, 185, 129, 0.35);
+            --icon-bg: rgba(16, 185, 129, 0.15);
+            --icon-border: rgba(16, 185, 129, 0.35);
+            --btn-bg: linear-gradient(135deg, #10B981, #059669);
+            --btn-glow: rgba(16, 185, 129, 0.4);
+        }
+
+        .role-coordinator {
+            --card-accent: #8B5CF6;
+            --card-glow: rgba(139, 92, 246, 0.35);
+            --icon-bg: rgba(139, 92, 246, 0.15);
+            --icon-border: rgba(139, 92, 246, 0.35);
+            --btn-bg: linear-gradient(135deg, #8B5CF6, #6D28D9);
+            --btn-glow: rgba(139, 92, 246, 0.4);
+        }
+
+        .role-student {
+            --card-accent: #EC4899;
+            --card-glow: rgba(236, 72, 153, 0.35);
+            --icon-bg: rgba(236, 72, 153, 0.15);
+            --icon-border: rgba(236, 72, 153, 0.35);
+            --btn-bg: linear-gradient(135deg, #EC4899, #DB2777);
+            --btn-glow: rgba(236, 72, 153, 0.4);
+        }
+
+        /* Bottom Action Bar */
+        .auth-footer-bar {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 1.25rem;
+            flex-wrap: wrap;
+            margin-top: 1rem;
+        }
+
+        .btn-register-action {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.65rem;
+            padding: 0.85rem 1.75rem;
+            background: linear-gradient(135deg, rgba(236, 72, 153, 0.2), rgba(139, 92, 246, 0.25));
+            border: 1px solid rgba(236, 72, 153, 0.4);
+            border-radius: 14px;
+            color: #FFFFFF;
+            font-size: 0.92rem;
+            font-weight: 700;
+            text-decoration: none;
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            box-shadow: 0 6px 20px rgba(236, 72, 153, 0.2);
+            transition: all 0.3s ease;
+        }
+
+        .btn-register-action:hover {
+            background: linear-gradient(135deg, #EC4899, #8B5CF6);
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(236, 72, 153, 0.4);
+        }
+
+        .btn-demo-creds {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.85rem 1.35rem;
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 14px;
+            color: #CBD5E1;
+            font-size: 0.88rem;
+            font-weight: 600;
+            cursor: pointer;
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            transition: all 0.3s ease;
+        }
+
+        .btn-demo-creds:hover {
+            color: #FFF;
+            background: rgba(30, 41, 59, 0.8);
+            border-color: rgba(255, 255, 255, 0.3);
+        }
+
+        /* VIEW 2: DEDICATED ROLE LOGIN FORM (GLASS CARD) */
+        .login-form-wrapper {
+            display: none;
+            max-width: 480px;
+            margin: 0 auto;
+            animation: zoomIn 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .login-glass-card {
+            background: rgba(15, 23, 42, 0.75);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            border-radius: 24px;
+            padding: 2.25rem 2rem;
+            backdrop-filter: blur(25px);
+            -webkit-backdrop-filter: blur(25px);
+            box-shadow: var(--glass-shadow);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .login-glass-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 5px;
+            background: var(--active-accent, #3B82F6);
+        }
+
+        .back-to-roles-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.82rem;
+            font-weight: 700;
+            color: #94A3B8;
+            background: none;
+            border: none;
+            cursor: pointer;
+            margin-bottom: 1.25rem;
+            transition: color 0.2s ease;
+        }
+
+        .back-to-roles-btn:hover {
+            color: #FFFFFF;
+        }
+
+        .form-header-badge {
+            display: flex;
+            align-items: center;
+            gap: 0.85rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .form-role-icon {
+            width: 50px;
+            height: 50px;
+            border-radius: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.35rem;
+            background: var(--active-icon-bg, rgba(59, 130, 246, 0.15));
+            color: var(--active-accent, #3B82F6);
+            border: 1px solid var(--active-border, rgba(59, 130, 246, 0.35));
+        }
+
+        .form-role-title {
+            font-size: 1.35rem;
+            font-weight: 800;
+            color: #FFFFFF;
+            letter-spacing: -0.01em;
+        }
+
+        .form-role-sub {
+            font-size: 0.8rem;
+            color: #94A3B8;
+        }
+
+        .form-group {
+            margin-bottom: 1.25rem;
+        }
+
+        .form-label {
+            display: block;
+            font-size: 0.82rem;
+            font-weight: 700;
+            color: #CBD5E1;
+            margin-bottom: 0.45rem;
+        }
+
+        .input-wrapper {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .input-icon {
+            position: absolute;
+            left: 1rem;
+            font-size: 0.95rem;
+            color: #64748B;
+            pointer-events: none;
+            transition: color 0.2s ease;
+        }
+
+        .form-input {
+            width: 100%;
+            padding: 0.85rem 1rem 0.85rem 2.75rem;
+            background: rgba(30, 41, 59, 0.65);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 12px;
+            font-size: 0.92rem;
+            color: #FFFFFF;
+            outline: none;
+            transition: all 0.25s ease;
+        }
+
+        .form-input:focus {
+            background: rgba(30, 41, 59, 0.9);
+            border-color: var(--active-accent, #3B82F6);
+            box-shadow: 0 0 0 4px var(--active-focus-glow, rgba(59, 130, 246, 0.25));
+        }
+
+        .form-input:focus + .input-icon {
+            color: var(--active-accent, #3B82F6);
+        }
+
+        .toggle-password-btn {
+            position: absolute;
+            right: 0.85rem;
+            background: none;
+            border: none;
+            color: #64748B;
+            cursor: pointer;
+            font-size: 0.95rem;
+            padding: 0.35rem;
+            transition: color 0.2s ease;
+        }
+
+        .toggle-password-btn:hover {
+            color: #FFFFFF;
+        }
+
+        .form-actions-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 1.4rem;
+            font-size: 0.82rem;
+        }
+
+        .checkbox-container {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            color: #94A3B8;
+            cursor: pointer;
+        }
+
+        .checkbox-container input {
+            cursor: pointer;
+            accent-color: var(--active-accent, #3B82F6);
+        }
+
+        .forgot-link {
+            color: var(--active-accent, #60A5FA);
+            text-decoration: none;
+            font-weight: 600;
+            transition: opacity 0.2s ease;
+        }
+
+        .forgot-link:hover {
+            opacity: 0.8;
+            text-decoration: underline;
+        }
+
+        .btn-submit-login {
+            width: 100%;
+            padding: 0.95rem 1.5rem;
+            background: var(--active-btn, linear-gradient(135deg, #3B82F6, #1D4ED8));
+            border: none;
+            border-radius: 14px;
+            font-size: 0.95rem;
+            font-weight: 800;
+            color: #FFFFFF;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.65rem;
+            box-shadow: 0 6px 20px var(--active-glow, rgba(59, 130, 246, 0.4));
+            transition: all 0.25s ease;
+        }
+
+        .btn-submit-login:hover {
+            filter: brightness(1.12);
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px var(--active-glow, rgba(59, 130, 246, 0.5));
+        }
+
+        .btn-submit-login:active {
+            transform: translateY(0);
+        }
+
+        /* Demo Credentials Modal / Drawer */
+        .demo-drawer {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            z-index: 99;
+            align-items: center;
+            justify-content: center;
+            padding: 1.5rem;
+        }
+
+        .demo-drawer-card {
+            background: rgba(15, 23, 42, 0.92);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 20px;
+            width: 100%;
+            max-width: 580px;
+            padding: 1.75rem;
+            box-shadow: 0 25px 60px rgba(0,0,0,0.6);
+            animation: zoomIn 0.3s ease;
+        }
+
+        .demo-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0.65rem 0.85rem;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 10px;
+            margin-bottom: 0.5rem;
+            font-size: 0.85rem;
+        }
+
+        .demo-fill-btn {
+            background: rgba(255, 255, 255, 0.12);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #FFF;
+            padding: 0.35rem 0.75rem;
+            border-radius: 8px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .demo-fill-btn:hover {
+            background: #3B82F6;
+            border-color: #3B82F6;
+        }
+
+        /* Keyframes */
+        @keyframes fadeInDown {
+            from { opacity: 0; transform: translateY(-20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes slideInDown {
+            from { opacity: 0; transform: translateY(-15px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes zoomIn {
+            from { opacity: 0; transform: scale(0.95); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        /* RESPONSIVE DESIGN */
+        @media (max-width: 1100px) {
+            .roles-grid {
+                grid-template-columns: repeat(3, 1fr);
+            }
+        }
+
+        @media (max-width: 768px) {
+            .main-heading {
+                font-size: 2.1rem;
+            }
+            .roles-grid {
+                grid-template-columns: 1fr;
+                gap: 1rem;
+            }
+            .role-card {
+                padding: 1.25rem;
+            }
+            .login-glass-card {
+                padding: 1.75rem 1.25rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="auth-container">
+        
+        <!-- TOP BRANDING -->
+        <header class="brand-header">
+            <div class="brand-logo-pill">
+                <div class="brand-logo-icon"><i class="fa-solid fa-shapes"></i></div>
+                <span class="brand-logo-text">College ClubHub Portal</span>
+            </div>
+            <h1 class="main-heading">Welcome to ClubHub</h1>
+            <div class="brand-subtitle">Connect. Collaborate. Lead. Grow.</div>
+            <p class="brand-desc">
+                Your gateway to college clubs, leadership hierarchy, and exciting volunteer recruitment opportunities.
+            </p>
+        </header>
+
+        <!-- FLASH NOTIFICATIONS -->
+        <div class="toast-container">
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        <div class="toast-alert toast-{{ category }}">
+                            <i class="fa-solid fa-circle-exclamation"></i>
+                            <div>{{ message }}</div>
+                        </div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+        </div>
+
+        <!-- 1. FIVE ROLE SELECTION CARDS VIEW -->
+        <section id="roleSelectionView" class="role-selection-wrapper">
+            <div class="roles-grid">
+                
+                <!-- ROLE 1: FACULTY ADMIN -->
+                <div class="role-card role-faculty" onclick="openLoginForm('Faculty Admin')">
+                    <div>
+                        <div class="role-icon-box">
+                            <i class="fa-solid fa-crown"></i>
+                        </div>
+                        <h3 class="role-title">Faculty Admin</h3>
+                        <p class="role-desc">
+                            Manage Presidents, clubs, and overall college activities with supreme administrative governance.
+                        </p>
+                    </div>
+                    <button type="button" class="role-btn">
+                        <span>Login as Faculty Admin</span>
+                        <i class="fa-solid fa-arrow-right"></i>
+                    </button>
+                </div>
+
+                <!-- ROLE 2: CLUB PRESIDENT -->
+                <div class="role-card role-president" onclick="openLoginForm('Club President')">
+                    <div>
+                        <div class="role-icon-box">
+                            <i class="fa-solid fa-award"></i>
+                        </div>
+                        <h3 class="role-title">Club President</h3>
+                        <p class="role-desc">
+                            Manage your assigned club, appoint Secretaries and Coordinators, and supervise club operations.
+                        </p>
+                    </div>
+                    <button type="button" class="role-btn">
+                        <span>Login as President</span>
+                        <i class="fa-solid fa-arrow-right"></i>
+                    </button>
+                </div>
+
+                <!-- ROLE 3: CLUB SECRETARY -->
+                <div class="role-card role-secretary" onclick="openLoginForm('Club Secretary')">
+                    <div>
+                        <div class="role-icon-box">
+                            <i class="fa-solid fa-clipboard-list"></i>
+                        </div>
+                        <h3 class="role-title">Club Secretary</h3>
+                        <p class="role-desc">
+                            Manage active members, interview time slots, club events, registrations, and attendance.
+                        </p>
+                    </div>
+                    <button type="button" class="role-btn">
+                        <span>Login as Secretary</span>
+                        <i class="fa-solid fa-arrow-right"></i>
+                    </button>
+                </div>
+
+                <!-- ROLE 4: CLUB COORDINATOR -->
+                <div class="role-card role-coordinator" onclick="openLoginForm('Club Coordinator')">
+                    <div>
+                        <div class="role-icon-box">
+                            <i class="fa-solid fa-users"></i>
+                        </div>
+                        <h3 class="role-title">Club Coordinator</h3>
+                        <p class="role-desc">
+                            Manage volunteer recruitment, screen resumes, schedule interviews, and publish results.
+                        </p>
+                    </div>
+                    <button type="button" class="role-btn">
+                        <span>Login as Coordinator</span>
+                        <i class="fa-solid fa-arrow-right"></i>
+                    </button>
+                </div>
+
+                <!-- ROLE 5: STUDENT / VOLUNTEER -->
+                <div class="role-card role-student" onclick="openLoginForm('Student / Volunteer')">
+                    <div>
+                        <div class="role-icon-box">
+                            <i class="fa-solid fa-graduation-cap"></i>
+                        </div>
+                        <h3 class="role-title">Student / Volunteer</h3>
+                        <p class="role-desc">
+                            Explore clubs, discover volunteer openings, upload your resume, and track application status.
+                        </p>
+                    </div>
+                    <button type="button" class="role-btn">
+                        <span>Login as Student</span>
+                        <i class="fa-solid fa-arrow-right"></i>
+                    </button>
+                </div>
+
+            </div>
+
+            <!-- Bottom Action Navigation -->
+            <div class="auth-footer-bar">
+                <a href="{{ url_for('register') }}" class="btn-register-action">
+                    <i class="fa-solid fa-user-plus"></i>
+                    <span>New Student? Create Account</span>
+                </a>
+                <button type="button" class="btn-demo-creds" onclick="toggleDemoDrawer(true)">
+                    <i class="fa-solid fa-key"></i>
+                    <span>View Demo Credentials</span>
+                </button>
+                <a href="{{ url_for('home') }}" class="btn-demo-creds" style="text-decoration: none;">
+                    <i class="fa-solid fa-house"></i>
+                    <span>Public Home</span>
+                </a>
+            </div>
+        </section>
+
+        <!-- 2. DEDICATED ROLE LOGIN FORM VIEW -->
+        <section id="loginFormView" class="login-form-wrapper">
+            <div class="login-glass-card" id="formGlassCard">
+                
+                <button type="button" class="back-to-roles-btn" onclick="backToRoleSelection()">
+                    <i class="fa-solid fa-arrow-left"></i>
+                    <span>Back to Role Selection</span>
+                </button>
+
+                <div class="form-header-badge">
+                    <div class="form-role-icon" id="roleHeaderIcon">
+                        <i class="fa-solid fa-crown"></i>
+                    </div>
+                    <div>
+                        <h2 class="form-role-title" id="roleHeaderTitle">Faculty Admin Login</h2>
+                        <div class="form-role-sub" id="roleHeaderSub">Enter administrative credentials to proceed</div>
+                    </div>
+                </div>
+
+                <form action="{{ url_for('unified_login') }}" method="POST" id="activeLoginForm">
+                    <!-- Hidden Selected Role field validated strictly on server -->
+                    <input type="hidden" name="selected_role" id="hiddenSelectedRole" value="Faculty Admin">
+
+                    <div class="form-group">
+                        <label class="form-label" id="identifierLabel">Username or College Email</label>
+                        <div class="input-wrapper">
+                            <i class="fa-solid fa-user input-icon"></i>
+                            <input type="text" name="username_or_email" id="inputIdentifier" required class="form-input" placeholder="e.g. faculty_admin">
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Password</label>
+                        <div class="input-wrapper">
+                            <i class="fa-solid fa-lock input-icon"></i>
+                            <input type="password" name="password" id="inputPassword" required class="form-input" placeholder="&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;">
+                            <button type="button" class="toggle-password-btn" onclick="togglePasswordVisibility('inputPassword', 'pwdEyeIcon')">
+                                <i class="fa-regular fa-eye" id="pwdEyeIcon"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="form-actions-row">
+                        <label class="checkbox-container">
+                            <input type="checkbox" name="remember_me" checked>
+                            <span>Remember Me</span>
+                        </label>
+                        <a href="javascript:void(0)" onclick="alert('For password resets, please contact Faculty IT Administration at it-support@enggcollege.edu')" class="forgot-link">
+                            Forgot Password?
+                        </a>
+                    </div>
+
+                    <button type="submit" class="btn-submit-login" id="submitLoginBtn">
+                        <span id="submitBtnText">Sign In as Faculty Admin</span>
+                        <i class="fa-solid fa-arrow-right-to-bracket"></i>
+                    </button>
+                </form>
+
+                <div style="margin-top: 1.5rem; text-align: center; font-size: 0.82rem; color: #94A3B8;">
+                    <span id="roleBottomNotice">Need assistance? Contact College IT Governance.</span>
+                </div>
+
+            </div>
+        </section>
+
+    </div>
+
+    <!-- DEMO CREDENTIALS MODAL -->
+    <div id="demoModal" class="demo-drawer" onclick="if(event.target === this) toggleDemoDrawer(false)">
+        <div class="demo-drawer-card">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
+                <h3 style="font-size: 1.15rem; font-weight: 800; color: #FFF;"><i class="fa-solid fa-database" style="color: #60A5FA;"></i> Development Demo Credentials</h3>
+                <button type="button" onclick="toggleDemoDrawer(false)" style="background:none; border:none; color: #94A3B8; font-size: 1.2rem; cursor: pointer;">&times;</button>
+            </div>
+            
+            <div class="demo-row">
+                <div>
+                    <strong style="color: #F59E0B;">Faculty Admin:</strong> <code>admin</code> (or <code>faculty_admin</code>)
+                </div>
+                <button type="button" class="demo-fill-btn" onclick="fillAndLaunch('Faculty Admin', 'admin')">Select Role</button>
+            </div>
+
+            <div class="demo-row">
+                <div>
+                    <strong style="color: #3B82F6;">Club President:</strong> <code>president_cc</code>
+                </div>
+                <button type="button" class="demo-fill-btn" onclick="fillAndLaunch('Club President', 'president_cc')">Select Role</button>
+            </div>
+
+            <div class="demo-row">
+                <div>
+                    <strong style="color: #10B981;">Club Secretary:</strong> <code>secretary_cc</code>
+                </div>
+                <button type="button" class="demo-fill-btn" onclick="fillAndLaunch('Club Secretary', 'secretary_cc')">Select Role</button>
+            </div>
+
+            <div class="demo-row">
+                <div>
+                    <strong style="color: #8B5CF6;">Club Coordinator:</strong> <code>coord_cc</code>
+                </div>
+                <button type="button" class="demo-fill-btn" onclick="fillAndLaunch('Club Coordinator', 'coord_cc')">Select Role</button>
+            </div>
+
+            <div class="demo-row">
+                <div>
+                    <strong style="color: #EC4899;">Student / Volunteer:</strong> <code>student@enggcollege.edu</code>
+                </div>
+                <button type="button" class="demo-fill-btn" onclick="fillAndLaunch('Student / Volunteer', 'student@enggcollege.edu')">Select Role</button>
+            </div>
+
+            <div style="margin-top: 1rem; font-size: 0.78rem; color: #94A3B8; text-align: center;">
+                Select any role to pre-fill its login identifier and enter your assigned password.
+            </div>
+        </div>
+    </div>
+
+    <!-- JAVASCRIPT LOGIC -->
+    <script>
+        const roleConfig = {
+            'Faculty Admin': {
+                icon: 'fa-crown',
+                color: '#F59E0B',
+                iconBg: 'rgba(245, 158, 11, 0.18)',
+                border: 'rgba(245, 158, 11, 0.4)',
+                focusGlow: 'rgba(245, 158, 11, 0.25)',
+                btnBg: 'linear-gradient(135deg, #F59E0B, #D97706)',
+                btnGlow: 'rgba(245, 158, 11, 0.4)',
+                sub: 'Dean / Administrator Executive Authority',
+                label: 'Faculty Username or Email',
+                placeholder: 'e.g. faculty_admin',
+                bottomNotice: 'Authorized administrative governance portal.'
+            },
+            'Club President': {
+                icon: 'fa-award',
+                color: '#3B82F6',
+                iconBg: 'rgba(59, 130, 246, 0.18)',
+                border: 'rgba(59, 130, 246, 0.4)',
+                focusGlow: 'rgba(59, 130, 246, 0.25)',
+                btnBg: 'linear-gradient(135deg, #3B82F6, #1D4ED8)',
+                btnGlow: 'rgba(59, 130, 246, 0.4)',
+                sub: 'Executive Head of Assigned Student Club',
+                label: 'President Username or Email',
+                placeholder: 'e.g. president_cc',
+                bottomNotice: 'Appoint secretaries, coordinators, and lead club activities.'
+            },
+            'Club Secretary': {
+                icon: 'fa-clipboard-list',
+                color: '#10B981',
+                iconBg: 'rgba(16, 185, 129, 0.18)',
+                border: 'rgba(16, 185, 129, 0.4)',
+                focusGlow: 'rgba(16, 185, 129, 0.25)',
+                btnBg: 'linear-gradient(135deg, #10B981, #059669)',
+                btnGlow: 'rgba(16, 185, 129, 0.4)',
+                sub: 'Club Operations, Events & Attendance',
+                label: 'Secretary Username or Email',
+                placeholder: 'e.g. secretary_cc',
+                bottomNotice: 'Manage active members, interview slots, and events.'
+            },
+            'Club Coordinator': {
+                icon: 'fa-users',
+                color: '#8B5CF6',
+                iconBg: 'rgba(139, 92, 246, 0.18)',
+                border: 'rgba(139, 92, 246, 0.4)',
+                focusGlow: 'rgba(139, 92, 246, 0.25)',
+                btnBg: 'linear-gradient(135deg, #8B5CF6, #6D28D9)',
+                btnGlow: 'rgba(139, 92, 246, 0.4)',
+                sub: 'Recruitment, Applicant Review & Interviews',
+                label: 'Coordinator Username or Email',
+                placeholder: 'e.g. coord_cc',
+                bottomNotice: 'Post recruitment openings and review student candidates.'
+            },
+            'Student / Volunteer': {
+                icon: 'fa-graduation-cap',
+                color: '#EC4899',
+                iconBg: 'rgba(236, 72, 153, 0.18)',
+                border: 'rgba(236, 72, 153, 0.4)',
+                focusGlow: 'rgba(236, 72, 153, 0.25)',
+                btnBg: 'linear-gradient(135deg, #EC4899, #DB2777)',
+                btnGlow: 'rgba(236, 72, 153, 0.4)',
+                sub: 'Explore Opportunities & Join Student Clubs',
+                label: 'Registered College Email or PRN / Roll No',
+                placeholder: 'e.g. student@enggcollege.edu',
+                bottomNotice: 'New student? Use Create Account button below.'
+            }
+        };
+
+        function openLoginForm(roleName) {
+            const cfg = roleConfig[roleName] || roleConfig['Student / Volunteer'];
+            const card = document.getElementById('formGlassCard');
+
+            // Apply dynamic CSS variables to glass card
+            card.style.setProperty('--active-accent', cfg.color);
+            card.style.setProperty('--active-icon-bg', cfg.iconBg);
+            card.style.setProperty('--active-border', cfg.border);
+            card.style.setProperty('--active-focus-glow', cfg.focusGlow);
+            card.style.setProperty('--active-btn', cfg.btnBg);
+            card.style.setProperty('--active-glow', cfg.btnGlow);
+
+            // Set Header details
+            document.getElementById('hiddenSelectedRole').value = roleName;
+            document.getElementById('roleHeaderIcon').innerHTML = `<i class="fa-solid ${cfg.icon}"></i>`;
+            document.getElementById('roleHeaderTitle').textContent = `${roleName} Login`;
+            document.getElementById('roleHeaderSub').textContent = cfg.sub;
+            document.getElementById('identifierLabel').textContent = cfg.label;
+            document.getElementById('inputIdentifier').placeholder = cfg.placeholder;
+            document.getElementById('submitBtnText').textContent = `Sign In as ${roleName}`;
+            document.getElementById('roleBottomNotice').textContent = cfg.bottomNotice;
+
+            // Switch views
+            document.getElementById('roleSelectionView').style.display = 'none';
+            document.getElementById('loginFormView').style.display = 'block';
+
+            // Auto focus
+            setTimeout(() => {
+                document.getElementById('inputIdentifier').focus();
+            }, 100);
+        }
+
+        function backToRoleSelection() {
+            document.getElementById('loginFormView').style.display = 'none';
+            document.getElementById('roleSelectionView').style.display = 'block';
+        }
+
+        function togglePasswordVisibility(inputId, iconId) {
+            const input = document.getElementById(inputId);
+            const icon = document.getElementById(iconId);
+            if (input.type === 'password') {
+                input.type = 'text';
+                icon.classList.remove('fa-eye');
+                icon.classList.add('fa-eye-slash');
+            } else {
+                input.type = 'password';
+                icon.classList.remove('fa-eye-slash');
+                icon.classList.add('fa-eye');
+            }
+        }
+
+        function toggleDemoDrawer(show) {
+            document.getElementById('demoModal').style.display = show ? 'flex' : 'none';
+        }
+
+        function fillAndLaunch(role, user) {
+            toggleDemoDrawer(false);
+            openLoginForm(role);
+            document.getElementById('inputIdentifier').value = user;
+            document.getElementById('inputPassword').value = '';
+            document.getElementById('inputPassword').focus();
+        }
+
+        // If server rendered with a selected role after an error flash, automatically open that role
+        {% if selected_role %}
+        window.addEventListener('DOMContentLoaded', () => {
+            openLoginForm('{{ selected_role }}');
+        });
+        {% endif %}
+    </script>
+</body>
+</html>

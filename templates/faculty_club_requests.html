@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Club Registration Approval Center - Faculty Admin</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261207_v2">
+</head>
+<body style="margin: 0; background-color: #F8FAFC; color: #1E293B; font-family: 'Plus Jakarta Sans', sans-serif;">
+    <div style="display: flex; min-height: 100vh;">
+        {% include 'components/faculty_sidebar.html' %}
+        <main style="flex: 1; min-width: 0; overflow-y: auto;">
+            {% set page_breadcrumb = 'Club Registration Requests' %}
+            {% set page_title = 'Club Registration Approval Center' %}
+            {% set page_subtitle = 'Review student and founder club proposals, verify faculty details, and authorize new institutional clubs.' %}
+            {% include 'components/faculty_topbar.html' %}
+
+            <div style="padding: 2rem;">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                  {% if messages %}{% for category, message in messages %}
+                    <div style="padding: 1rem 1.25rem; border-radius: 12px; margin-bottom: 1.25rem; font-weight: 600; background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE;">{{ message }}</div>
+                  {% endfor %}{% endif %}
+                {% endwith %}
+
+                <div style="display:flex;gap:0.5rem;margin-bottom:1.5rem;flex-wrap:wrap;">
+                    {% for st in ['all', 'Pending', 'Approved', 'Info Requested', 'Rejected'] %}
+                    <a href="{{ url_for('admin_club_requests', status=st) }}" style="padding:0.45rem 1rem;border-radius:9999px;font-size:0.8rem;font-weight:700;text-decoration:none;border:1px solid #CBD5E1;background:{{ '#1D4ED8' if status_filter == st else '#FFF' }};color:{{ '#FFF' if status_filter == st else '#475569' }};">{{ st|title }}</a>
+                    {% endfor %}
+                </div>
+
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 1.25rem;">
+                    {% for r in requests_list %}
+                    <div style="background: #FFF; border: 1px solid #E2E8F0; border-radius: 16px; padding: 1.5rem;">
+                        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:0.75rem;">
+                            <span style="background:#EEF2FF;color:#4F46E5;padding:0.25rem 0.65rem;border-radius:6px;font-size:0.74rem;font-weight:700;">{{ r.category }}</span>
+                            <span style="background:{{ '#DCFCE7' if r.status=='Approved' else ('#FEF3C7' if r.status=='Pending' else '#FEE2E2') }};color:{{ '#15803D' if r.status=='Approved' else ('#B45309' if r.status=='Pending' else '#B91C1C') }};padding:0.25rem 0.65rem;border-radius:9999px;font-size:0.72rem;font-weight:700;">{{ r.status }}</span>
+                        </div>
+                        <h3 style="margin:0 0 0.4rem 0;font-weight:800;color:#0F172A;">{{ r.proposed_club_name }}</h3>
+                        <p style="font-size:0.84rem;color:#475569;margin:0 0 0.9rem 0;">{{ r.description }}</p>
+                        <div style="font-size:0.8rem;color:#334155;display:flex;flex-direction:column;gap:0.25rem;margin-bottom:1rem;background:#F8FAFC;padding:0.85rem;border-radius:10px;">
+                            <div><strong>Founder / Proposed President:</strong> {{ r.proposed_president_name }} ({{ r.department }})</div>
+                            <div><strong>Proposed Faculty In-charge:</strong> {{ r.proposed_faculty_incharge }} ({{ r.faculty_email or '-' }})</div>
+                            <div><strong>Submitted On:</strong> {{ r.created_at }}</div>
+                            {% if r.review_notes %}<div><strong>Review Notes:</strong> {{ r.review_notes }}</div>{% endif %}
+                        </div>
+
+                        {% if r.status in ['Pending', 'Info Requested'] %}
+                        <form method="POST" action="{{ url_for('admin_club_request_action', req_id=r.id) }}" style="display:flex;flex-direction:column;gap:0.65rem;">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="text" name="review_notes" placeholder="Review remarks or info requested..." style="padding:0.55rem 0.8rem;border-radius:8px;border:1px solid #CBD5E1;font-size:0.82rem;">
+                            <div style="display:flex;gap:0.5rem;">
+                                <button type="submit" name="action" value="Approve" style="flex:1;background:#059669;color:#FFF;border:none;padding:0.55rem;border-radius:8px;font-weight:700;font-size:0.78rem;cursor:pointer;">Approve &amp; Create</button>
+                                <button type="submit" name="action" value="Info Requested" style="background:#FEF3C7;color:#B45309;border:1px solid #FDE68A;padding:0.55rem 0.8rem;border-radius:8px;font-weight:700;font-size:0.78rem;cursor:pointer;">Request Info</button>
+                                <button type="submit" name="action" value="Reject" style="background:#FEE2E2;color:#DC2626;border:1px solid #FECACA;padding:0.55rem 0.8rem;border-radius:8px;font-weight:700;font-size:0.78rem;cursor:pointer;">Reject</button>
+                            </div>
+                        </form>
+                        {% endif %}
+                    </div>
+                    {% else %}
+                    <p style="color:#94A3B8;">No club registration requests found.</p>
+                    {% endfor %}
+                </div>
+            </div>
+        </main>
+    </div>
+</body>
+</html>

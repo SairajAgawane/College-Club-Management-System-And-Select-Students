@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Club Recruitment &amp; Positions - {{ club['name'] }}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261207_v2">
+    <style>
+        .fg { display: flex; flex-direction: column; gap: 0.35rem; margin-bottom: 0.85rem; }
+        .fg label { font-size: 0.78rem; font-weight: 700; color: #111827; }
+        .fg input, .fg select, .fg textarea { padding: 0.62rem 0.85rem; border: 1px solid #CBD5E1; border-radius: 10px; font-family: inherit; background: #FFF; }
+    </style>
+</head>
+<body>
+    <div class="vit-dashboard-layout">
+        {% include 'components/president_sidebar.html' %}
+
+        <main class="vit-main-content">
+            <header class="vit-topbar" style="padding: 1.2rem 2rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+                <div>
+                    <h2 style="font-size: 1.35rem; font-weight: 800; margin: 0; color: #111827;">Club Recruitment &amp; Positions — {{ club['name'] }}</h2>
+                    <span style="font-size: 0.84rem; color: #64748B;">Publish Secretary/Club requirements, review Secretary-submitted requests, or forward requirements to Faculty Admin.</span>
+                </div>
+                <span class="ds-badge ds-badge-primary">{{ requirements|length }} Positions</span>
+            </header>
+
+            <div style="padding: 2rem;">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}{% for category, message in messages %}
+                        <div class="ds-card" style="margin-bottom: 1.25rem; padding: 0.95rem 1.25rem; font-weight: 700; background: #DCFCE7; border-color: #BBF7D0; color: #16A34A;">{{ message }}</div>
+                    {% endfor %}{% endif %}
+                {% endwith %}
+
+                <div class="ds-card" style="margin-bottom: 1.75rem; border-top: 4px solid #2563EB;">
+                    <h3 style="margin: 0 0 1rem 0; font-size: 1.08rem; font-weight: 800; color: #111827;"><i class="fa-solid fa-bullhorn" style="color: #2563EB;"></i> Publish Recruitment Opening or Forward to Faculty Admin</h3>
+                    <form method="POST" action="{{ url_for('president_positions') }}">
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 1rem;">
+                            <div class="fg">
+                                <label>Position Type *</label>
+                                <select name="position_type" required>
+                                    <option value="Secretary">Club Secretary</option>
+                                    <option value="Coordinator">Club Coordinator</option>
+                                    <option value="Volunteer">Club Volunteer</option>
+                                    <option value="President">Club President (Forward to Faculty Admin)</option>
+                                </select>
+                            </div>
+                            <div class="fg"><label>Requirement Title *</label><input type="text" name="title" required placeholder="e.g. Club Secretary / Lead Coordinator"></div>
+                            <div class="fg"><label>Positions Needed *</label><input type="number" name="members_required" value="1" min="1" required></div>
+                            <div class="fg"><label>Deadline</label><input type="date" name="deadline"></div>
+                        </div>
+                        <div class="fg"><label>Responsibilities *</label><textarea name="responsibilities" rows="2" required placeholder="Role responsibilities & expectations..."></textarea></div>
+                        <div class="fg"><label>Required Skills</label><input type="text" name="skills_required" placeholder="Leadership, Operations, Communication"></div>
+                        <label style="display:flex;align-items:center;gap:0.5rem;font-size:0.84rem;font-weight:700;margin-bottom:1rem;cursor:pointer;color:#111827;">
+                            <input type="checkbox" name="forward_to_faculty" value="1"> Forward to Faculty Admin for institutional approval before publishing
+                        </label>
+                        <button type="submit" class="ds-btn ds-btn-primary"><i class="fa-solid fa-paper-plane"></i> Publish / Forward Requirement</button>
+                    </form>
+                </div>
+
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 1.25rem;">
+                    {% for r in requirements %}
+                    <div class="ds-card ds-card-hover" style="border-left: 5px solid {{ '#16A34A' if (r['approval_status'] or 'Approved')=='Approved' else ('#DC2626' if r['approval_status']=='Rejected' else '#F59E0B') }};">
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;margin-bottom:0.45rem;">
+                            <span class="ds-badge ds-badge-secondary">{{ r['position_type'] }}</span>
+                            <span class="ds-badge {{ 'ds-badge-success' if (r['approval_status'] or 'Approved')=='Approved' else ('ds-badge-danger' if r['approval_status']=='Rejected' else 'ds-badge-warning') }}">{{ r['approval_status'] or 'Approved' }} &bull; {{ r['status'] }}</span>
+                        </div>
+                        <h4 style="margin:0 0 0.3rem 0;font-size:1.05rem;font-weight:800;color:#111827;">{{ r['title'] }}</h4>
+                        <div style="font-size:0.8rem;color:#64748B;margin-bottom:0.5rem;">Posted by: <strong style="color:#111827;">{{ r['creator_name'] }}</strong> &bull; Needed: {{ r['members_required'] or r['vacancies'] }} &bull; Applied: <strong>{{ r['app_count'] }}</strong> (Accepted: <strong style="color:#16A34A;">{{ r['accepted_count'] }}</strong>)</div>
+                        <p style="font-size:0.82rem;color:#475569;margin:0 0 0.85rem 0;">{{ r['responsibilities'] or '' }}</p>
+
+                        <form method="POST" action="{{ url_for('president_review_requirement', pos_id=r['id']) }}" style="display:flex;gap:0.45rem;flex-wrap:wrap;padding-top:0.65rem;border-top:1px solid #F1F5F9;">
+                            {% if r['approval_status'] == 'Pending Approval' and (r['forwarded_to_role'] or '') == 'Club President' %}
+                            <button type="submit" name="action" value="Approve" class="ds-btn ds-btn-success">Approve &amp; Publish</button>
+                            <button type="submit" name="action" value="ForwardFaculty" class="ds-btn ds-btn-primary">Forward to Faculty Admin</button>
+                            <button type="submit" name="action" value="Reject" class="ds-btn ds-btn-danger">Reject</button>
+                            {% elif (r['forwarded_to_role'] or '') != 'Faculty Admin' %}
+                            <button type="submit" name="action" value="ForwardFaculty" class="ds-btn ds-btn-outline">Forward to Faculty Admin</button>
+                            {% endif %}
+                        </form>
+                    </div>
+                    {% else %}
+                    <div class="ds-card" style="padding:2rem;text-align:center;color:#64748B;">No club requirements created yet.</div>
+                    {% endfor %}
+                </div>
+            </div>
+        </main>
+    </div>
+</body>
+</html>

@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+
+{% block title %}Student Sign In - College Club Management System{% endblock %}
+
+{% block content %}
+<section class="section" style="padding-top: 4rem; padding-bottom: 5rem;">
+    <div class="container">
+        <div class="form-card" style="max-width: 480px;">
+            <div class="form-header">
+                <div class="logo-icon" style="margin: 0 auto 1rem; width: 54px; height: 54px; font-size: 1.5rem;">
+                    <i class="fa-solid fa-right-to-bracket"></i>
+                </div>
+                <h2>Student Sign In</h2>
+                <p style="color: var(--text-secondary); font-size: 0.95rem;">
+                    Access your club memberships, registered events, and student profile.
+                </p>
+            </div>
+
+            <form action="{{ url_for('login') }}" method="POST">
+                <div class="form-group" style="margin-bottom: 1.25rem;">
+                    <label class="form-label" for="identifier">
+                        <i class="fa-solid fa-user"></i> Email or PRN / Roll Number
+                    </label>
+                    <input type="text" id="identifier" name="identifier" class="form-control" placeholder="student@enggcollege.edu or PRN..." required>
+                </div>
+
+                <div class="form-group" style="margin-bottom: 1.75rem;">
+                    <label class="form-label" for="password">
+                        <i class="fa-solid fa-lock"></i> Password
+                    </label>
+                    <input type="password" id="password" name="password" class="form-control" placeholder="Enter your password" required>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-lg btn-glow" style="width: 100%;">
+                    <i class="fa-solid fa-arrow-right-to-bracket"></i> Sign In to Dashboard
+                </button>
+            </form>
+
+            <div style="background: rgba(255, 255, 255, 0.03); border: 1px dashed var(--border-glass); border-radius: var(--radius-md); padding: 0.85rem; margin-top: 1.75rem; font-size: 0.82rem; color: var(--text-secondary); text-align: center;">
+                <i class="fa-solid fa-circle-info" style="color: var(--accent);"></i> <strong>Demo Student Credentials:</strong><br>
+                Email: <code>student@enggcollege.edu</code> | Password: <code>student123</code>
+            </div>
+
+            <div style="text-align: center; margin-top: 1.5rem; font-size: 0.9rem; color: var(--text-secondary);">
+                Don't have a student account yet? <a href="{{ url_for('register') }}" style="color: var(--primary-light); font-weight: 600;">Register here</a>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Instructions - President - VIT Club Hub</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261207_v2">
+    <style>
+        .fg { display: flex; flex-direction: column; gap: 0.35rem; margin-bottom: 0.85rem; }
+        .fg label { font-size: 0.78rem; font-weight: 700; color: #334155; }
+        .fg input, .fg select, .fg textarea { padding: 0.62rem 0.85rem; border: 1px solid #CBD5E1; border-radius: 10px; font-family: inherit; background: #FFF; }
+    </style>
+</head>
+<body style="margin: 0; background-color: #F8FAFC; color: #1E293B; font-family: 'Plus Jakarta Sans', sans-serif;">
+    <div style="display: flex; min-height: 100vh;">
+        {% include 'components/president_sidebar.html' %}
+
+        <main style="flex: 1; min-width: 0;">
+            <header style="background: #FFFFFF; border-bottom: 1px solid #E2E8F0; padding: 1.25rem 2rem;">
+                <h2 style="font-size: 1.35rem; font-weight: 800; margin: 0;">Club Instructions</h2>
+                <span style="font-size: 0.84rem; color: #64748B;">Send instructions to Secretary, Coordinators, and Volunteers; view Faculty Admin directives.</span>
+            </header>
+
+            <div style="padding: 2rem; max-width: 960px;">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}{% for category, message in messages %}
+                        <div style="margin-bottom: 1.25rem; border-radius: 12px; padding: 0.9rem 1.2rem; font-weight: 600; background: #DCFCE7; color: #166534; border: 1px solid #BBF7D0;">{{ message }}</div>
+                    {% endfor %}{% endif %}
+                {% endwith %}
+
+                <div style="background:#FFF;border:1px solid #E2E8F0;border-radius:18px;padding:1.65rem;margin-bottom:1.75rem;">
+                    <h3 style="margin:0 0 1rem 0;font-size:1.05rem;font-weight:800;">Dispatch Club Instruction</h3>
+                    <form method="POST" action="{{ url_for('president_instructions') }}">
+                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;">
+                            <div class="fg">
+                                <label>Target Role *</label>
+                                <select name="target_role" required>
+                                    <option value="All">All (Secretary, Coordinators, Volunteers)</option>
+                                    <option value="Club Secretary">Club Secretary</option>
+                                    <option value="Club Coordinator">Club Coordinators</option>
+                                    <option value="Volunteer">Volunteers</option>
+                                </select>
+                            </div>
+                            <div class="fg"><label>Title *</label><input type="text" name="title" required></div>
+                        </div>
+                        <div class="fg"><label>Instructions *</label><textarea name="instructions" rows="3" required></textarea></div>
+                        <button type="submit" style="background:#2563EB;color:#FFF;border:none;padding:0.78rem 1.55rem;border-radius:10px;font-weight:800;cursor:pointer;">Send Instruction</button>
+                    </form>
+                </div>
+
+                {% if sent_instructions %}
+                <div style="background:#FFF;border:1px solid #E2E8F0;border-radius:18px;padding:1.5rem;">
+                    <h3 style="margin:0 0 1rem 0;font-size:1.05rem;font-weight:800;">Sent Instructions</h3>
+                    {% for si in sent_instructions %}
+                    <div style="border:1px solid #E2E8F0;border-radius:12px;padding:1rem;margin-bottom:0.6rem;background:#F8FAFC;">
+                        <strong>{{ si['title'] }}</strong> <span style="font-size:0.76rem;color:#2563EB;">To: {{ si['target_role'] }}</span>
+                        <p style="margin:0.25rem 0 0 0;font-size:0.85rem;">{{ si['instructions'] }}</p>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </div>
+        </main>
+    </div>
+</body>
+</html>

@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}College Club Management System{% endblock %} | Engineering College</title>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Font Awesome 6 Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- Main Style CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261207_v2">
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+
+    <!-- Header Navigation -->
+    <header class="site-header">
+        <div class="container navbar">
+            <a href="{{ url_for('home') }}" class="brand-logo">
+                <div class="logo-icon">
+                    <i class="fa-solid fa-graduation-cap"></i>
+                </div>
+                <span>Campus<span class="brand-gradient">Clubs</span></span>
+            </a>
+
+            <ul class="nav-links" id="navLinks">
+                <li><a href="{{ url_for('vit_dashboard') }}" class="nav-link active" style="color: #38bdf8; font-weight: 700;"><i class="fa-solid fa-gauge-high"></i> VIT Dashboard</a></li>
+                <li><a href="{{ url_for('home') }}" class="nav-link"><i class="fa-solid fa-house"></i> Home</a></li>
+                <li><a href="{{ url_for('clubs') }}" class="nav-link"><i class="fa-solid fa-users"></i> Explore Clubs</a></li>
+                <li><a href="{{ url_for('events') }}" class="nav-link"><i class="fa-solid fa-calendar-days"></i> Events</a></li>
+                {% if student_logged_in %}
+                    <li><a href="{{ url_for('student_dashboard') }}" class="nav-link {% if request.endpoint == 'student_dashboard' %}active{% endif %}"><i class="fa-solid fa-id-card"></i> Student Portal</a></li>
+                {% endif %}
+                {% if admin_logged_in %}
+                    <li><a href="{{ url_for('admin_dashboard') }}" class="nav-link {% if request.endpoint == 'admin_dashboard' %}active{% endif %}"><i class="fa-solid fa-shield-halved"></i> Admin Console</a></li>
+                {% endif %}
+            </ul>
+
+            <div class="nav-actions">
+                {% if student_logged_in %}
+                    <a href="{{ url_for('student_dashboard') }}" class="btn btn-secondary btn-sm">
+                        <i class="fa-solid fa-circle-user"></i> {{ student_name.split()[0] }}
+                    </a>
+                    <a href="{{ url_for('logout') }}" class="btn btn-outline btn-sm">
+                        <i class="fa-solid fa-arrow-right-from-bracket"></i> Logout
+                    </a>
+                {% elif admin_logged_in %}
+                    <a href="{{ url_for('admin_dashboard') }}" class="btn btn-secondary btn-sm" style="border-color: #8b5cf6;">
+                        <i class="fa-solid fa-user-shield" style="color: #c084fc;"></i> Admin Console
+                    </a>
+                    <a href="{{ url_for('admin_logout') }}" class="btn btn-outline btn-sm">
+                        <i class="fa-solid fa-arrow-right-from-bracket"></i> Logout
+                    </a>
+                {% else %}
+                    <a href="{{ url_for('unified_login') }}" class="btn btn-primary btn-sm" style="background: #1D4ED8; color: #FFF; border-radius: 8px; font-weight: 700; padding: 0.55rem 1.15rem;">
+                        <i class="fa-solid fa-right-to-bracket"></i> Portal Sign In
+                    </a>
+                {% endif %}
+                <button class="mobile-toggle" id="mobileMenuToggle" aria-label="Toggle menu">
+                    <i class="fa-solid fa-bars"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Global Flash Notifications -->
+    <div class="flash-container">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category }}">
+                        <div style="display: flex; align-items: center; gap: 0.75rem;">
+                            {% if category == 'success' %}
+                                <i class="fa-solid fa-circle-check"></i>
+                            {% elif category == 'danger' %}
+                                <i class="fa-solid fa-circle-exclamation"></i>
+                            {% elif category == 'warning' %}
+                                <i class="fa-solid fa-triangle-exclamation"></i>
+                            {% else %}
+                                <i class="fa-solid fa-circle-info"></i>
+                            {% endif %}
+                            <span>{{ message }}</span>
+                        </div>
+                        <button class="alert-close" aria-label="Close alert">&times;</button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+    </div>
+
+    <!-- Main Content Area -->
+    <main>
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Footer -->
+    <footer class="site-footer">
+        <div class="container">
+            <div class="footer-grid">
+                <div class="footer-brand">
+                    <a href="{{ url_for('home') }}" class="brand-logo">
+                        <div class="logo-icon">
+                            <i class="fa-solid fa-graduation-cap"></i>
+                        </div>
+                        <span>Campus<span class="brand-gradient">Clubs</span></span>
+                    </a>
+                    <p>
+                        A unified college club management ecosystem powering collaborative engineering student organizations, technical workshops, competitions, and campus cultural festivals.
+                    </p>
+                    <div class="footer-socials">
+                        <a href="#" class="social-link" title="LinkedIn"><i class="fa-brands fa-linkedin-in"></i></a>
+                        <a href="#" class="social-link" title="GitHub"><i class="fa-brands fa-github"></i></a>
+                        <a href="#" class="social-link" title="Instagram"><i class="fa-brands fa-instagram"></i></a>
+                        <a href="#" class="social-link" title="YouTube"><i class="fa-brands fa-youtube"></i></a>
+                    </div>
+                </div>
+
+                <div class="footer-col">
+                    <h4>Quick Links</h4>
+                    <ul class="footer-links">
+                        <li><a href="{{ url_for('home') }}"><i class="fa-solid fa-angle-right"></i> Home Overview</a></li>
+                        <li><a href="{{ url_for('clubs') }}"><i class="fa-solid fa-angle-right"></i> All Student Clubs</a></li>
+                        <li><a href="{{ url_for('events') }}"><i class="fa-solid fa-angle-right"></i> Upcoming Events</a></li>
+                        <li><a href="{{ url_for('register') }}"><i class="fa-solid fa-angle-right"></i> Club Registration</a></li>
+                    </ul>
+                </div>
+
+                <div class="footer-col">
+                    <h4>Portals</h4>
+                    <ul class="footer-links">
+                        <li><a href="{{ url_for('student_dashboard') }}"><i class="fa-solid fa-angle-right"></i> Student Dashboard</a></li>
+                        <li><a href="{{ url_for('login') }}"><i class="fa-solid fa-angle-right"></i> Student Sign In</a></li>
+                        <li><a href="{{ url_for('admin_login') }}"><i class="fa-solid fa-angle-right"></i> Dean / Admin Login</a></li>
+                        <li><a href="{{ url_for('admin_dashboard') }}"><i class="fa-solid fa-angle-right"></i> Admin Console</a></li>
+                    </ul>
+                </div>
+
+                <div class="footer-col">
+                    <h4>Campus Contact</h4>
+                    <ul class="footer-links" style="gap: 0.85rem;">
+                        <li><i class="fa-solid fa-location-dot" style="color: var(--secondary); margin-right: 0.5rem;"></i> Student Activity Center, Engineering Campus</li>
+                        <li><i class="fa-solid fa-envelope" style="color: var(--primary-light); margin-right: 0.5rem;"></i> clubs@enggcollege.edu</li>
+                        <li><i class="fa-solid fa-phone" style="color: var(--accent); margin-right: 0.5rem;"></i> +91 20 2765 8900</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="footer-bottom">
+                <p>&copy; 2026 Engineering College Club Management System. Built for academic excellence & student community.</p>
+                <div style="display: flex; gap: 1.5rem;">
+                    <a href="{{ url_for('admin_login') }}" style="color: var(--text-muted);"><i class="fa-solid fa-lock"></i> Admin Portal</a>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Scripts -->
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

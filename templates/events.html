@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+
+{% block title %}Upcoming Events - College Club Management System{% endblock %}
+
+{% block content %}
+<section class="section" style="padding-top: 3rem;">
+    <div class="container">
+        <!-- Section Header -->
+        <div class="section-header">
+            <span class="section-tag"><i class="fa-solid fa-calendar-check"></i> Campus Calendar</span>
+            <h1 class="section-title">Upcoming Club Events</h1>
+            <p class="section-desc">
+                Hackathons, technical contests, cultural nights, music jams, robotics showdowns, and sports championships organized by campus clubs.
+            </p>
+        </div>
+
+        <!-- Search Bar -->
+        <form action="{{ url_for('events') }}" method="GET" class="filter-bar">
+            <div class="filter-inputs">
+                <div style="position: relative; flex: 1;">
+                    <i class="fa-solid fa-magnifying-glass" style="position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); color: var(--text-muted);"></i>
+                    <input type="text" name="q" value="{{ search }}" class="form-control" placeholder="Search events by title, venue, or host club..." style="padding-left: 2.5rem; width: 100%;">
+                </div>
+            </div>
+            <div style="display: flex; gap: 0.5rem;">
+                <button type="submit" class="btn btn-primary btn-sm">
+                    <i class="fa-solid fa-magnifying-glass"></i> Search Events
+                </button>
+                {% if search %}
+                    <a href="{{ url_for('events') }}" class="btn btn-secondary btn-sm">Reset</a>
+                {% endif %}
+            </div>
+        </form>
+
+        <!-- Events Grid -->
+        <div class="events-grid">
+            {% for event in events %}
+            <div class="event-card">
+                <div class="event-meta-top">
+                    <div class="event-date-chip">
+                        <i class="fa-regular fa-calendar-days"></i> {{ event.date }}
+                    </div>
+                    <span class="badge badge-purple">
+                        <i class="fa-solid {{ event.club_icon }}"></i> {{ event.club_name }}
+                    </span>
+                </div>
+
+                <h3 class="event-title">{{ event.title }}</h3>
+                <p class="event-desc">{{ event.description }}</p>
+
+                <div class="event-details-list">
+                    <div class="event-detail-item">
+                        <i class="fa-regular fa-clock"></i>
+                        <div>Time: <span>{{ event.time }}</span></div>
+                    </div>
+                    <div class="event-detail-item">
+                        <i class="fa-solid fa-location-dot"></i>
+                        <div>Venue: <span>{{ event.venue }}</span></div>
+                    </div>
+                    {% if event.speaker %}
+                    <div class="event-detail-item">
+                        <i class="fa-solid fa-microphone"></i>
+                        <div>Speaker/Lead: <span>{{ event.speaker }}</span></div>
+                    </div>
+                    {% endif %}
+                    <div class="event-detail-item">
+                        <i class="fa-solid fa-users"></i>
+                        <div>Booked: <span>{{ event.registered_count }} / {{ event.capacity }} Seats</span></div>
+                    </div>
+                </div>
+
+                <div style="margin-top: auto;">
+                    {% if event.id in registered_event_ids %}
+                        <button class="btn btn-outline" disabled style="width: 100%; border-color: var(--success); color: #34d399;">
+                            <i class="fa-solid fa-circle-check"></i> Already Registered
+                        </button>
+                    {% elif student_logged_in %}
+                        <form action="{{ url_for('register_event', event_id=event.id) }}" method="POST">
+                            <button type="submit" class="btn btn-primary btn-glow" style="width: 100%;">
+                                <i class="fa-solid fa-ticket"></i> Register for Event
+                            </button>
+                        </form>
+                    {% else %}
+                        <a href="{{ url_for('login', next=url_for('events')) }}" class="btn btn-primary btn-glow" style="width: 100%;">
+                            <i class="fa-solid fa-ticket"></i> Sign In to Register
+                        </a>
+                    {% endif %}
+                </div>
+            </div>
+            {% else %}
+            <div style="grid-column: 1 / -1; text-align: center; padding: 4rem 1rem;">
+                <i class="fa-regular fa-calendar-xmark" style="font-size: 3rem; color: var(--text-muted); margin-bottom: 1rem;"></i>
+                <h3 style="font-size: 1.5rem; margin-bottom: 0.5rem;">No Events Found</h3>
+                <p style="color: var(--text-secondary); margin-bottom: 1.5rem;">No upcoming events matching your search criteria were found.</p>
+                <a href="{{ url_for('events') }}" class="btn btn-secondary">Show All Events</a>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+{% endblock %}

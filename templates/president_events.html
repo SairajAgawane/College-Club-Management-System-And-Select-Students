@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Events &amp; Approved Budgets - {{ club['name'] }}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261207_v2">
+    <style>
+        .fg { display: flex; flex-direction: column; gap: 0.35rem; margin-bottom: 0.85rem; }
+        .fg label { font-size: 0.78rem; font-weight: 700; color: #111827; }
+        .fg input, .fg textarea { padding: 0.62rem 0.85rem; border: 1px solid #CBD5E1; border-radius: 10px; font-family: inherit; background: #FFF; }
+    </style>
+</head>
+<body>
+    <div class="vit-dashboard-layout">
+        {% include 'components/president_sidebar.html' %}
+
+        <main class="vit-main-content">
+            <header class="vit-topbar" style="padding: 1.2rem 2rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+                <div>
+                    <h2 style="font-size: 1.35rem; font-weight: 800; margin: 0; color: #111827;">Club Events &amp; Faculty Budgets — {{ club['name'] }}</h2>
+                    <span style="font-size: 0.84rem; color: #64748B;">Propose events with itemized budgets and monitor Faculty Admin approved budgets.</span>
+                </div>
+                <span class="ds-badge ds-badge-secondary">{{ events_list|length }} Events</span>
+            </header>
+
+            <div style="padding: 2rem;">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}{% for category, message in messages %}
+                        <div class="ds-card" style="margin-bottom: 1.25rem; padding: 0.95rem 1.25rem; font-weight: 700; background: #DCFCE7; border-color: #BBF7D0; color: #16A34A;">{{ message }}</div>
+                    {% endfor %}{% endif %}
+                {% endwith %}
+
+                <div class="ds-card" style="margin-bottom: 1.75rem; border-top: 4px solid #4F46E5;">
+                    <h3 style="margin:0 0 1rem 0;font-size:1.08rem;font-weight:800;color:#111827;"><i class="fa-solid fa-calendar-plus" style="color:#4F46E5;"></i> Propose New Club Event</h3>
+                    <form method="POST" action="{{ url_for('president_events') }}">
+                        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1rem;">
+                            <div class="fg"><label>Event Name *</label><input type="text" name="title" required></div>
+                            <div class="fg"><label>Event Date *</label><input type="date" name="date" required></div>
+                            <div class="fg"><label>Venue *</label><input type="text" name="venue" required></div>
+                            <div class="fg"><label>Expected Participants</label><input type="number" name="expected_participants" value="50"></div>
+                            <div class="fg"><label>Food Budget (INR)</label><input type="number" name="food_budget" value="0" step="0.01"></div>
+                            <div class="fg"><label>Decoration Budget (INR)</label><input type="number" name="decoration_budget" value="0" step="0.01"></div>
+                            <div class="fg"><label>Technical Budget (INR)</label><input type="number" name="technical_budget" value="0" step="0.01"></div>
+                            <div class="fg"><label>Other Expenses (INR)</label><input type="number" name="other_expenses" value="0" step="0.01"></div>
+                        </div>
+                        <div class="fg"><label>Description</label><textarea name="description" rows="2"></textarea></div>
+                        <button type="submit" class="ds-btn ds-btn-primary"><i class="fa-solid fa-paper-plane"></i> Submit Event Proposal</button>
+                    </form>
+                </div>
+
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 1.25rem;">
+                    {% for ev in events_list %}
+                    <div class="ds-card ds-card-hover" style="border-left: 5px solid {{ '#16A34A' if ev['faculty_status']=='Approved' else ('#DC2626' if ev['faculty_status']=='Rejected' else '#2563EB') }};">
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;margin-bottom:0.4rem;">
+                            <strong style="font-size:1.05rem;color:#111827;">{{ ev['title'] }}</strong>
+                            <span class="ds-badge {{ 'ds-badge-success' if ev['faculty_status']=='Approved' else ('ds-badge-danger' if ev['faculty_status']=='Rejected' else 'ds-badge-warning') }}">{{ ev['faculty_status'] or ev['status'] }}</span>
+                        </div>
+                        <div style="font-size:0.8rem;color:#64748B;margin-bottom:0.45rem;">{{ ev['date'] }} &bull; {{ ev['venue'] }}</div>
+                        <div style="font-size:0.84rem;color:#111827;">Estimated: <strong>INR {{ ev['total_estimated_cost'] or 0 }}</strong> &bull; Approved: <strong style="color:#16A34A;">INR {{ ev['approved_budget'] or 0 }}</strong></div>
+                        {% if ev['faculty_remarks'] %}<div style="font-size:0.8rem;color:#2563EB;margin-top:0.35rem;"><strong>Remarks:</strong> {{ ev['faculty_remarks'] }}</div>{% endif %}
+                        {% if ev['faculty_instructions'] %}<div style="font-size:0.8rem;color:#16A34A;"><strong>Instructions:</strong> {{ ev['faculty_instructions'] }}</div>{% endif %}
+                    </div>
+                    {% else %}<div class="ds-card" style="padding:2rem;text-align:center;color:#64748B;">No events proposed yet.</div>{% endfor %}
+                </div>
+            </div>
+        </main>
+    </div>
+</body>
+</html>

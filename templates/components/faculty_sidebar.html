@@ -1,0 +1,68 @@
+<!-- Unified Faculty Admin Sidebar (#111827, Complete Governance Audit) -->
+<style>
+    .fa-sidebar { width: 272px; background: #111827 !important; color: #CBD5E1; display: flex; flex-direction: column; flex-shrink: 0; border-right: 1px solid #1F2937; min-height: 100vh; }
+    .fa-sidebar.collapsed { width: 76px; }
+    .fa-sidebar.collapsed .fa-hide-on-collapse { display: none; }
+    .fa-sidebar.collapsed .fa-nav-link { justify-content: center; padding: 0.72rem; }
+    .fa-nav-menu { list-style: none; padding: 0.85rem 0.65rem; margin: 0; display: flex; flex-direction: column; gap: 0.2rem; overflow-y: auto; flex: 1; }
+    .fa-nav-link { display: flex; align-items: center; gap: 0.75rem; padding: 0.65rem 0.9rem; border-radius: 10px; color: #CBD5E1; text-decoration: none; font-size: 0.83rem; font-weight: 600; transition: all 0.18s ease; white-space: nowrap; }
+    .fa-nav-link:hover { background: #1F2937; color: #FFFFFF; }
+    .fa-nav-link.active { background: linear-gradient(135deg, #2563EB 0%, #4F46E5 100%); color: #FFFFFF; box-shadow: 0 6px 16px rgba(37, 99, 235, 0.35); }
+    .fa-nav-icon { width: 18px; text-align: center; font-size: 0.92rem; flex-shrink: 0; }
+    .fa-collapse-btn { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.12); color: #CBD5E1; width: 30px; height: 30px; border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .fa-mobile-fab { display: none; position: fixed; bottom: 1.25rem; right: 1.25rem; z-index: 950; width: 50px; height: 50px; border-radius: 50%; background: #111827; color: #FFF; border: 2px solid #2563EB; box-shadow: 0 8px 20px rgba(17,24,39,0.4); cursor: pointer; font-size: 1.2rem; align-items: center; justify-content: center; }
+    @media (max-width: 960px) { .fa-mobile-fab { display: flex; } .fa-sidebar { position: fixed; left: -290px; top: 0; bottom: 0; z-index: 940; } .fa-sidebar.open { left: 0; box-shadow: 10px 0 40px rgba(0,0,0,0.4); } }
+</style>
+
+<button type="button" class="fa-mobile-fab" onclick="document.getElementById('faSidebar').classList.toggle('open')" aria-label="Toggle Menu">
+    <i class="fa-solid fa-bars"></i>
+</button>
+
+<aside id="faSidebar" class="fa-sidebar">
+    <div style="padding: 1.2rem 1rem; border-bottom: 1px solid #1F2937; display: flex; align-items: center; justify-content: space-between; gap: 0.6rem;">
+        <div style="display: flex; align-items: center; gap: 0.75rem; overflow: hidden;">
+            <div style="width: 40px; height: 40px; border-radius: 12px; background: linear-gradient(135deg, #2563EB, #4F46E5); display: flex; align-items: center; justify-content: center; color: #FFF; font-size: 1.15rem; flex-shrink: 0;">
+                <i class="fa-solid fa-shield-halved"></i>
+            </div>
+            <div class="fa-hide-on-collapse">
+                <div style="font-size: 0.95rem; font-weight: 800; color: #FFFFFF; letter-spacing: 0.02em;">FACULTY ADMIN</div>
+                <div style="font-size: 0.68rem; color: #06B6D4; font-weight: 700;">Institutional Console</div>
+            </div>
+        </div>
+        <button type="button" class="fa-collapse-btn fa-hide-on-collapse" onclick="document.getElementById('faSidebar').classList.toggle('collapsed')" title="Collapse Sidebar">
+            <i class="fa-solid fa-angles-left"></i>
+        </button>
+    </div>
+
+    <ul class="fa-nav-menu">
+        <li><a href="{{ url_for('admin_dashboard') }}" class="fa-nav-link {{ 'active' if active_page == 'dashboard' else '' }}"><i class="fa-solid fa-gauge-high fa-nav-icon"></i><span class="fa-hide-on-collapse">Admin Dashboard</span></a></li>
+        <li><a href="{{ url_for('admin_clubs') }}" class="fa-nav-link {{ 'active' if active_page == 'clubs' else '' }}"><i class="fa-solid fa-building-columns fa-nav-icon"></i><span class="fa-hide-on-collapse">Club Management</span></a></li>
+        <li><a href="{{ url_for('admin_club_requests') }}" class="fa-nav-link {{ 'active' if active_page == 'club_requests' else '' }}"><i class="fa-solid fa-file-circle-check fa-nav-icon"></i><span class="fa-hide-on-collapse">Club Requests</span></a></li>
+        <li><a href="{{ url_for('admin_students') }}" class="fa-nav-link {{ 'active' if active_page == 'students' else '' }}"><i class="fa-solid fa-user-graduate fa-nav-icon"></i><span class="fa-hide-on-collapse">Student Management</span></a></li>
+        <li><a href="{{ url_for('admin_leadership') }}" class="fa-nav-link {{ 'active' if active_page == 'leadership' else '' }}"><i class="fa-solid fa-users-gear fa-nav-icon"></i><span class="fa-hide-on-collapse">Coordinator Management</span></a></li>
+        <li><a href="{{ url_for('admin_presidents') }}" class="fa-nav-link {{ 'active' if active_page == 'presidents' else '' }}"><i class="fa-solid fa-award fa-nav-icon"></i><span class="fa-hide-on-collapse">President Management</span></a></li>
+        <li><a href="{{ url_for('admin_recruitment') }}" class="fa-nav-link {{ 'active' if active_page in ['applications', 'recruitment'] else '' }}"><i class="fa-solid fa-magnifying-glass-chart fa-nav-icon"></i><span class="fa-hide-on-collapse">Recruitment &amp; Applications</span></a></li>
+        <li><a href="{{ url_for('admin_requirements') }}" class="fa-nav-link {{ 'active' if active_page == 'requirements' else '' }}"><i class="fa-solid fa-check-double fa-nav-icon"></i><span class="fa-hide-on-collapse">Requirement Approval</span></a></li>
+        <li><a href="{{ url_for('admin_events') }}" class="fa-nav-link {{ 'active' if active_page == 'events' else '' }}"><i class="fa-solid fa-calendar-days fa-nav-icon"></i><span class="fa-hide-on-collapse">Event Monitoring</span></a></li>
+        <li><a href="{{ url_for('admin_reports') }}" class="fa-nav-link {{ 'active' if active_page == 'reports' else '' }}"><i class="fa-solid fa-flag fa-nav-icon"></i><span class="fa-hide-on-collapse">Reports &amp; Issues</span></a></li>
+        <li><a href="{{ url_for('admin_analytics') }}" class="fa-nav-link {{ 'active' if active_page == 'analytics' else '' }}"><i class="fa-solid fa-chart-pie fa-nav-icon"></i><span class="fa-hide-on-collapse">Analytics</span></a></li>
+        <li><a href="{{ url_for('internal_messages') }}" class="fa-nav-link {{ 'active' if active_page == 'messages' else '' }}"><i class="fa-solid fa-envelope fa-nav-icon"></i><span class="fa-hide-on-collapse">Messages</span></a></li>
+        <li>
+            <a href="{{ url_for('admin_notifications') }}" class="fa-nav-link {{ 'active' if active_page == 'notifications' else '' }}" style="justify-content: space-between;">
+                <span style="display: flex; align-items: center; gap: 0.75rem;"><i class="fa-solid fa-bell fa-nav-icon"></i><span class="fa-hide-on-collapse">Notifications</span></span>
+                {% if unread_notif_count and unread_notif_count > 0 %}
+                <span class="fa-hide-on-collapse" style="background: #DC2626; color: #FFF; font-size: 0.66rem; font-weight: 800; padding: 0.1rem 0.45rem; border-radius: 9999px;">{{ unread_notif_count }}</span>
+                {% endif %}
+            </a>
+        </li>
+        <li><a href="{{ url_for('admin_settings') }}" class="fa-nav-link {{ 'active' if active_page == 'settings' else '' }}"><i class="fa-solid fa-gear fa-nav-icon"></i><span class="fa-hide-on-collapse">System Settings</span></a></li>
+        <li><a href="{{ url_for('admin_profile') }}" class="fa-nav-link {{ 'active' if active_page == 'profile' else '' }}"><i class="fa-solid fa-circle-user fa-nav-icon"></i><span class="fa-hide-on-collapse">My Profile</span></a></li>
+        <li style="height: 1px; background: #1F2937; margin: 0.35rem 0;"></li>
+        <li><a href="{{ url_for('admin_logout') }}" class="fa-nav-link" style="color: #F87171 !important;" onclick="return confirm('Sign out of Faculty Super Admin Console?');"><i class="fa-solid fa-right-from-bracket fa-nav-icon" style="color: #F87171 !important;"></i><span class="fa-hide-on-collapse">Logout</span></a></li>
+    </ul>
+
+    <div class="fa-hide-on-collapse" style="padding: 0.9rem 1rem; border-top: 1px solid #1F2937; background: rgba(255,255,255,0.04); font-size: 0.74rem;">
+        <div style="font-weight: 800; color: #FFFFFF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ admin.full_name if admin else 'Faculty Admin' }}</div>
+        <div style="color: #06B6D4; font-size: 0.68rem;">{{ admin.designation or 'Super Administrator' }}</div>
+    </div>
+</aside>

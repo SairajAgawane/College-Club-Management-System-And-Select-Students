@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Create New Club - President - VIT Club Hub</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261207_v2">
+    <style>
+        .fg { display: flex; flex-direction: column; gap: 0.35rem; margin-bottom: 0.85rem; }
+        .fg label { font-size: 0.78rem; font-weight: 700; color: #334155; }
+        .fg input, .fg select, .fg textarea { padding: 0.62rem 0.85rem; border: 1px solid #CBD5E1; border-radius: 10px; font-family: inherit; background: #FFF; }
+    </style>
+</head>
+<body style="margin: 0; background-color: #F8FAFC; color: #1E293B; font-family: 'Plus Jakarta Sans', sans-serif;">
+    <div style="display: flex; min-height: 100vh;">
+        {% include 'components/president_sidebar.html' %}
+
+        <main style="flex: 1; min-width: 0;">
+            <header style="background: #FFFFFF; border-bottom: 1px solid #E2E8F0; padding: 1.25rem 2rem;">
+                <h2 style="font-size: 1.35rem; font-weight: 800; margin: 0;">Propose New Club (Requires Faculty Admin Approval)</h2>
+                <span style="font-size: 0.84rem; color: #64748B;">Submitted club requests stay private until Faculty Admin approves and publishes them.</span>
+            </header>
+
+            <div style="padding: 2rem; max-width: 960px;">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}{% for category, message in messages %}
+                        <div style="margin-bottom: 1.25rem; border-radius: 12px; padding: 0.9rem 1.2rem; font-weight: 600; background: #DCFCE7; color: #166534; border: 1px solid #BBF7D0;">{{ message }}</div>
+                    {% endfor %}{% endif %}
+                {% endwith %}
+
+                <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 18px; padding: 1.65rem; margin-bottom: 1.75rem;">
+                    <h3 style="margin: 0 0 1rem 0; font-size: 1.08rem; font-weight: 800;">New Club Creation Form</h3>
+                    <form method="POST" action="{{ url_for('president_create_club') }}" enctype="multipart/form-data">
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem;">
+                            <div class="fg"><label>Club Name *</label><input type="text" name="proposed_club_name" required></div>
+                            <div class="fg">
+                                <label>Club Category *</label>
+                                <select name="category" required>
+                                    <option value="Technical">Technical</option>
+                                    <option value="Cultural & Arts">Cultural &amp; Arts</option>
+                                    <option value="Sports & Fitness">Sports &amp; Fitness</option>
+                                    <option value="Social Service">Social Service</option>
+                                    <option value="Professional">Professional</option>
+                                </select>
+                            </div>
+                            <div class="fg"><label>Faculty Coordinator *</label><input type="text" name="proposed_faculty_incharge" required placeholder="e.g. Prof. R. Kulkarni"></div>
+                            <div class="fg"><label>Faculty Email</label><input type="email" name="faculty_email"></div>
+                            <div class="fg"><label>Contact Details</label><input type="text" name="contact_details" placeholder="Phone / club email"></div>
+                            <div class="fg"><label>Club Logo (Image)</label><input type="file" name="club_logo" accept="image/*"></div>
+                        </div>
+                        <div class="fg"><label>Club Description *</label><textarea name="description" rows="2" required></textarea></div>
+                        <div class="fg"><label>Club Objectives</label><textarea name="objectives" rows="2"></textarea></div>
+                        <div class="fg"><label>Club Activities</label><textarea name="activities" rows="2"></textarea></div>
+                        <button type="submit" style="background: #2563EB; color: #FFF; border: none; padding: 0.8rem 1.6rem; border-radius: 10px; font-weight: 800; cursor: pointer;">Submit to Faculty Admin</button>
+                    </form>
+                </div>
+
+                <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 18px; padding: 1.5rem;">
+                    <h3 style="margin: 0 0 1rem 0; font-size: 1.05rem; font-weight: 800;">Submitted Club Creation Requests</h3>
+                    {% if requests_list %}
+                    {% for r in requests_list %}
+                    <div style="border: 1px solid #E2E8F0; border-radius: 12px; padding: 1rem; margin-bottom: 0.65rem; display: flex; justify-content: space-between; align-items: center;">
+                        <div>
+                            <strong>{{ r['proposed_club_name'] }}</strong> ({{ r['category'] }}) &bull; Faculty: {{ r['proposed_faculty_incharge'] }}
+                            {% if r['review_notes'] %}<div style="font-size:0.8rem;color:#475569;">Review Notes: {{ r['review_notes'] }}</div>{% endif %}
+                        </div>
+                        <span style="padding: 0.28rem 0.75rem; border-radius: 999px; font-size: 0.75rem; font-weight: 800; background: {% if r['status']=='Approved' %}#DCFCE7;color:#166534;{% elif r['status']=='Rejected' %}#FEE2E2;color:#991B1B;{% else %}#FEF3C7;color:#92400E;{% endif %}">{{ r['status'] }}</span>
+                    </div>
+                    {% endfor %}
+                    {% else %}<p style="color:#64748B;margin:0;">No club creation requests submitted yet.</p>{% endif %}
+                </div>
+            </div>
+        </main>
+    </div>
+</body>
+</html>

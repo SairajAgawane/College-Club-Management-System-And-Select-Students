@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Profile &amp; Resume Center - VIT Club Hub</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261207_v2">
+    <style>
+        .fg { display: flex; flex-direction: column; gap: 0.35rem; margin-bottom: 0.9rem; }
+        .fg label { font-size: 0.78rem; font-weight: 700; color: #111827; }
+        .fg input, .fg textarea { padding: 0.65rem 0.9rem; border: 1px solid #CBD5E1; border-radius: 10px; font-family: inherit; font-size: 0.88rem; background: #FFF; }
+        .fg input[readonly] { background: #F1F5F9; color: #64748B; }
+    </style>
+</head>
+<body>
+    <div class="vit-dashboard-layout">
+        {% include 'components/student_sidebar.html' %}
+
+        <main class="vit-main-content">
+            <header class="vit-topbar" style="padding: 1.2rem 2rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+                <div>
+                    <h2 style="font-size: 1.35rem; font-weight: 800; margin: 0; color: #111827;">My Student Profile &amp; Resume Center</h2>
+                    <span style="font-size: 0.84rem; color: #64748B;">Manage personal details and upload PDF / DOC / DOCX resumes used automatically in club applications.</span>
+                </div>
+                <span class="ds-badge ds-badge-primary">{{ norm_year }} &bull; Eligible Role: {{ eligible_pos }}</span>
+            </header>
+
+            <div style="padding: 2rem; max-width: 960px;">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}{% for category, message in messages %}
+                        <div class="ds-card" style="margin-bottom: 1.25rem; padding: 0.95rem 1.25rem; font-weight: 700; border-color: {{ '#FECACA' if category == 'danger' else ('#FDE68A' if category == 'warning' else '#BBF7D0') }}; background: {{ '#FEE2E2' if category == 'danger' else ('#FEF3C7' if category == 'warning' else '#DCFCE7') }}; color: {{ '#DC2626' if category == 'danger' else ('#D97706' if category == 'warning' else '#16A34A') }};">{{ message }}</div>
+                    {% endfor %}{% endif %}
+                {% endwith %}
+
+                <!-- Dedicated Resume Upload / Preview / Download / Replace / Delete Card -->
+                <div class="ds-card" style="margin-bottom: 1.75rem; border-top: 4px solid #2563EB;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1rem;">
+                        <div>
+                            <h3 style="margin: 0; font-size: 1.12rem; font-weight: 800; color: #111827;"><i class="fa-solid fa-file-pdf" style="color: #DC2626;"></i> Resume / CV Document</h3>
+                            <div style="font-size: 0.82rem; color: #64748B; margin-top: 0.2rem;">Allowed formats: <strong>PDF, DOC, DOCX</strong> (Max size: 5 MB). Accessible to authorized Club Coordinators, Secretaries, Presidents &amp; Faculty Admin.</div>
+                        </div>
+                        {% if student['resume_url'] %}
+                        <span class="ds-badge ds-badge-success"><i class="fa-solid fa-circle-check"></i> Resume Uploaded</span>
+                        {% else %}
+                        <span class="ds-badge ds-badge-warning"><i class="fa-solid fa-triangle-exclamation"></i> No Resume Uploaded</span>
+                        {% endif %}
+                    </div>
+
+                    {% if student['resume_url'] %}
+                    <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 12px; padding: 1rem 1.15rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.85rem; margin-bottom: 1.1rem;">
+                        <div style="display: flex; align-items: center; gap: 0.75rem;">
+                            <div style="width: 42px; height: 42px; border-radius: 10px; background: #EFF6FF; color: #2563EB; display: flex; align-items: center; justify-content: center; font-size: 1.15rem;">
+                                <i class="fa-solid fa-file-lines"></i>
+                            </div>
+                            <div>
+                                <div style="font-weight: 800; color: #111827;">{{ student['resume_filename'] or 'Uploaded_Resume.pdf' }}</div>
+                                <div style="font-size: 0.76rem; color: #64748B;">Stored securely on server &amp; attached to your applications</div>
+                            </div>
+                        </div>
+                        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                            <a href="{{ url_for('student_download_resume') }}" target="_blank" class="ds-btn ds-btn-outline"><i class="fa-solid fa-eye"></i> Preview</a>
+                            <a href="{{ url_for('student_download_resume', download=1) }}" class="ds-btn ds-btn-primary"><i class="fa-solid fa-download"></i> Download</a>
+                            <form method="POST" action="{{ url_for('student_delete_resume') }}" onsubmit="return confirm('Delete your uploaded resume?');" style="display: inline;">
+                                <button type="submit" class="ds-btn ds-btn-danger"><i class="fa-solid fa-trash"></i> Delete</button>
+                            </form>
+                        </div>
+                    </div>
+                    {% endif %}
+
+                    <form method="POST" action="{{ url_for('student_upload_resume') }}" enctype="multipart/form-data" style="display: flex; gap: 0.85rem; align-items: center; flex-wrap: wrap; background: #EFF6FF; border: 1px dashed #93C5FD; border-radius: 12px; padding: 1rem 1.15rem;">
+                        <input type="file" name="resume_file" accept=".pdf,.doc,.docx" required style="flex: 1; min-width: 220px; font-size: 0.85rem; font-weight: 600; color: #111827;">
+                        <button type="submit" class="ds-btn ds-btn-primary">
+                            <i class="fa-solid fa-cloud-arrow-up"></i> {{ 'Replace Resume' if student['resume_url'] else 'Upload Resume' }}
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Student Personal Information Form -->
+                <form method="POST" action="{{ url_for('my_profile_page') }}" enctype="multipart/form-data" class="ds-card">
+                    <h3 style="margin: 0 0 1.15rem 0; font-size: 1.1rem; font-weight: 800; color: #111827;">Personal &amp; Academic Details</h3>
+                    <div style="display: flex; align-items: center; gap: 1.25rem; margin-bottom: 1.25rem; padding-bottom: 1rem; border-bottom: 1px solid #F1F5F9;">
+                        <div style="width: 72px; height: 72px; border-radius: 50%; background: #EFF6FF; border: 2px solid #2563EB; overflow: hidden; display: flex; align-items: center; justify-content: center; font-weight: 800; color: #2563EB; flex-shrink: 0;">
+                            {% if student and student['profile_picture'] %}
+                            <img src="{{ url_for('static', filename=student['profile_picture'].replace('static/', '', 1)) }}" alt="Photo" style="width:100%;height:100%;object-fit:cover;">
+                            {% else %}{{ student['name'][:2].upper() }}{% endif %}
+                        </div>
+                        <div class="fg" style="margin: 0;"><label>Update Profile Photo (PNG/JPG)</label><input type="file" name="profile_pic" accept="image/*"></div>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem;">
+                        <div class="fg"><label>Full Name *</label><input type="text" name="name" value="{{ student['name'] }}" required></div>
+                        <div class="fg"><label>Student ID / PRN</label><input type="text" value="{{ student['roll_no'] }}" readonly></div>
+                        <div class="fg"><label>College Email</label><input type="email" value="{{ student['email'] }}" readonly></div>
+                        <div class="fg"><label>Academic Year</label><input type="text" value="{{ norm_year }}" readonly></div>
+                        <div class="fg"><label>Department *</label><input type="text" name="department" value="{{ student['department'] or '' }}" required></div>
+                        <div class="fg"><label>Division</label><input type="text" name="division" value="{{ student['division'] or 'A' }}"></div>
+                        <div class="fg"><label>Mobile Number</label><input type="text" name="phone" value="{{ student['phone'] or '' }}"></div>
+                    </div>
+                    <div class="fg"><label>Skills</label><input type="text" name="skills" value="{{ student['skills'] or '' }}" placeholder="Python, Flask, Design, Leadership"></div>
+                    <div class="fg"><label>Short Bio / Introduction</label><textarea name="bio" rows="2">{{ student['bio'] or '' }}</textarea></div>
+                    <button type="submit" class="ds-btn ds-btn-primary"><i class="fa-solid fa-floppy-disk"></i> Save Profile Changes</button>
+                </form>
+            </div>
+        </main>
+    </div>
+</body>
+</html>

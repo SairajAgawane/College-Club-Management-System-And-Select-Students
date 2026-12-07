@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Profile Management - VIT Pune</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261207_v2">
+</head>
+<body style="margin: 0; background-color: #F4F7FB; color: #1E293B;">
+
+    <div class="vit-dashboard-layout">
+        <!-- SIDEBAR -->
+        <aside class="vit-sidebar">
+            <div class="vit-sidebar-brand">
+                <div class="vit-logo-badge">
+                    <i class="fa-solid fa-graduation-cap"></i>
+                </div>
+                <div class="vit-brand-text">
+                    <h2>VIT PUNE</h2>
+                    <p>Club System</p>
+                </div>
+            </div>
+
+            <ul class="vit-nav-menu">
+                <li class="vit-nav-item"><a href="{{ url_for('vit_dashboard') }}"><i class="fa-solid fa-gauge-high"></i><span>Dashboard</span></a></li>
+                <li class="vit-nav-item"><a href="{{ url_for('student_applications') }}"><i class="fa-solid fa-file-lines"></i><span>My Applications</span></a></li>
+                <li class="vit-nav-item"><a href="{{ url_for('ai_recommendations') }}"><i class="fa-solid fa-wand-magic-sparkles"></i><span>AI Match</span></a></li>
+                <li class="vit-nav-item"><a href="{{ url_for('student_profile') }}" class="active"><i class="fa-solid fa-user-gear"></i><span>Profile</span></a></li>
+            </ul>
+
+            <div class="vit-sidebar-footer">
+                <a href="{{ url_for('vit_dashboard') }}" class="vit-action-pill" style="width: 100%; justify-content: center;">
+                    <i class="fa-solid fa-arrow-left"></i> Main Dashboard
+                </a>
+            </div>
+        </aside>
+
+        <!-- MAIN -->
+        <main class="vit-main-content">
+            <header class="vit-topbar">
+                <div>
+                    <h2 style="font-size: 1.25rem; font-weight: 800; margin: 0; color: #FFFFFF;">
+                        Student Profile & Credentials
+                    </h2>
+                    <span style="font-size: 0.8rem; color: #38BDF8;">
+                        Keep your skills and interests updated for optimal AI club recommendations and coordinator shortlisting
+                    </span>
+                </div>
+            </header>
+
+            <div class="vit-dashboard-body">
+                <div class="vit-section-card" style="max-width: 800px; margin: 0 auto;">
+                    <form method="POST" action="{{ url_for('student_profile') }}">
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; margin-bottom: 1.25rem;">
+                            <div>
+                                <label style="display: block; font-size: 0.85rem; color: #94A3B8; margin-bottom: 0.35rem;">Full Name</label>
+                                <input type="text" name="name" value="{{ student.name }}" required style="width: 100%; background: #07101E; border: 1px solid rgba(255, 255, 255, 0.15); color: #FFF; padding: 0.65rem 1rem; border-radius: 8px;">
+                            </div>
+                            <div>
+                                <label style="display: block; font-size: 0.85rem; color: #94A3B8; margin-bottom: 0.35rem;">Roll No (PRN)</label>
+                                <input type="text" value="{{ student.roll_no }}" disabled style="width: 100%; background: #F8FAFC; border: 1px solid rgba(255, 255, 255, 0.08); color: #64748B; padding: 0.65rem 1rem; border-radius: 8px;">
+                            </div>
+                        </div>
+
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; margin-bottom: 1.25rem;">
+                            <div>
+                                <label style="display: block; font-size: 0.85rem; color: #94A3B8; margin-bottom: 0.35rem;">Department</label>
+                                <input type="text" name="department" value="{{ student.department }}" required style="width: 100%; background: #07101E; border: 1px solid rgba(255, 255, 255, 0.15); color: #FFF; padding: 0.65rem 1rem; border-radius: 8px;">
+                            </div>
+                            <div>
+                                <label style="display: block; font-size: 0.85rem; color: #94A3B8; margin-bottom: 0.35rem;">Academic Year</label>
+                                <input type="text" name="year" value="{{ student.year }}" required style="width: 100%; background: #07101E; border: 1px solid rgba(255, 255, 255, 0.15); color: #FFF; padding: 0.65rem 1rem; border-radius: 8px;">
+                            </div>
+                        </div>
+
+                        <div style="margin-bottom: 1.25rem;">
+                            <label style="display: block; font-size: 0.85rem; color: #94A3B8; margin-bottom: 0.35rem;">Phone Number</label>
+                            <input type="text" name="phone" value="{{ student.phone }}" required style="width: 100%; background: #07101E; border: 1px solid rgba(255, 255, 255, 0.15); color: #FFF; padding: 0.65rem 1rem; border-radius: 8px;">
+                        </div>
+
+                        <div style="margin-bottom: 1.25rem;">
+                            <label style="display: block; font-size: 0.85rem; color: #94A3B8; margin-bottom: 0.35rem;">Technical & Domain Skills (Comma separated)</label>
+                            <input type="text" name="skills" value="{{ student.skills or 'Python, React, Discrete Math, C++, ROS2' }}" style="width: 100%; background: #07101E; border: 1px solid rgba(255, 255, 255, 0.15); color: #FFF; padding: 0.65rem 1rem; border-radius: 8px;">
+                        </div>
+
+                        <div style="margin-bottom: 1.5rem;">
+                            <label style="display: block; font-size: 0.85rem; color: #94A3B8; margin-bottom: 0.35rem;">Interests & Activities (Comma separated)</label>
+                            <input type="text" name="interests" value="{{ student.interests or 'Competitive Coding, Robotics, Open Source, Hackathons' }}" style="width: 100%; background: #07101E; border: 1px solid rgba(255, 255, 255, 0.15); color: #FFF; padding: 0.65rem 1rem; border-radius: 8px;">
+                        </div>
+
+                        <div style="display: flex; justify-content: flex-end; gap: 0.75rem;">
+                            <a href="{{ url_for('vit_dashboard') }}" class="vit-action-pill">Cancel</a>
+                            <button type="submit" class="vit-action-pill" style="background: #1D4ED8; color: #FFF; border: none; cursor: pointer;">
+                                <i class="fa-solid fa-floppy-disk"></i> Save Profile
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </main>
+    </div>
+</body>
+</html>

@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Resume Portfolio - ClubHub</title>
+    <!-- Modern Typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261207_v2">
+</head>
+<body style="margin: 0; background-color: #F8FAFC; color: #1E293B;">
+
+    <div class="vit-dashboard-layout">
+        
+        <!-- SIDEBAR -->
+        {% include 'components/student_sidebar.html' %}
+
+        <!-- MAIN -->
+        <main class="vit-main-content">
+            
+            <!-- TOPBAR -->
+            <header class="vit-topbar" style="background: #FFFFFF; border-bottom: 1px solid #E2E8F0; padding: 1.25rem 2rem; display: flex; align-items: center; justify-content: space-between;">
+                <div>
+                    <h2 style="font-size: 1.35rem; font-weight: 800; margin: 0; color: #0F172A;">
+                        My Resume Portfolio
+                    </h2>
+                    <span style="font-size: 0.82rem; color: #64748B;">
+                        Manage your professional documents and attach resumes to volunteer applications.
+                    </span>
+                </div>
+                
+                <div class="vit-user-pill">
+                    <div class="vit-user-avatar" style="background: linear-gradient(135deg, #EC4899, #8B5CF6); color: #FFF; font-weight: 800;">
+                        {{ student.name[:2].upper() if student else 'ST' }}
+                    </div>
+                    <div class="vit-user-details">
+                        <div class="name" style="font-weight: 700;">{{ student.name if student else 'Student' }}</div>
+                        <div class="role" style="color: #EC4899; font-weight: 600;">Student / Volunteer</div>
+                    </div>
+                </div>
+            </header>
+
+            <div class="vit-dashboard-body" style="padding: 2rem;">
+                
+                <!-- FLASH NOTIFICATIONS -->
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}
+                        {% for category, message in messages %}
+                            <div class="alert alert-{{ category }}" style="margin-bottom: 1.5rem; border-radius: 12px; padding: 1rem 1.25rem; font-weight: 600;">
+                                <i class="fa-solid fa-circle-info"></i> {{ message }}
+                            </div>
+                        {% endfor %}
+                    {% endif %}
+                {% endwith %}
+
+                <!-- UPLOAD NEW RESUME CARD -->
+                <div class="vit-section-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 20px; padding: 1.75rem; margin-bottom: 2rem; box-shadow: 0 4px 15px rgba(0,0,0,0.03);">
+                    <div class="vit-card-header" style="margin-bottom: 1.25rem; padding-bottom: 0.85rem; border-bottom: 1px solid #F1F5F9;">
+                        <div>
+                            <h3 style="font-size: 1.15rem; font-weight: 800; color: #0F172A; margin: 0 0 0.25rem 0;">
+                                <i class="fa-solid fa-cloud-arrow-up" style="color: #2563EB;"></i> Upload New Resume
+                            </h3>
+                            <span style="font-size: 0.8rem; color: #64748B;">
+                                Supported formats: PDF, DOC, DOCX (Max size: 5MB). File is securely linked to your student profile.
+                            </span>
+                        </div>
+                    </div>
+
+                    <form action="{{ url_for('upload_student_resume') }}" method="POST" enctype="multipart/form-data" style="display: flex; gap: 1rem; align-items: center; flex-wrap: wrap;">
+                        <input type="file" name="resume_file" accept=".pdf,.doc,.docx" required style="padding: 0.65rem 1rem; border: 1px solid #CBD5E1; border-radius: 12px; font-size: 0.88rem; background: #F8FAFC; flex-grow: 1; min-width: 280px;">
+                        
+                        <button type="submit" class="vit-action-pill" style="background: #2563EB; color: #FFF; font-weight: 700; border: none; padding: 0.75rem 1.75rem;">
+                            <i class="fa-solid fa-upload"></i> Upload & Set Active
+                        </button>
+                    </form>
+                </div>
+
+                <!-- RESUMES TABLE -->
+                <div class="vit-section-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 20px; padding: 1.75rem; box-shadow: 0 4px 15px rgba(0,0,0,0.03);">
+                    <div class="vit-card-header" style="margin-bottom: 1.25rem; padding-bottom: 0.85rem; border-bottom: 1px solid #F1F5F9;">
+                        <h3 style="font-size: 1.15rem; font-weight: 800; color: #0F172A; margin: 0;">
+                            <i class="fa-solid fa-folder-tree" style="color: #059669;"></i> Uploaded Documents
+                        </h3>
+                    </div>
+
+                    {% if resumes %}
+                    <div style="overflow-x: auto;">
+                        <table class="vit-table" style="width: 100%; border-collapse: collapse; text-align: left;">
+                            <thead>
+                                <tr style="background: #F8FAFC; border-bottom: 2px solid #E2E8F0;">
+                                    <th style="padding: 0.85rem 1rem; font-size: 0.78rem; font-weight: 800; color: #475569; text-transform: uppercase;">Document File</th>
+                                    <th style="padding: 0.85rem 1rem; font-size: 0.78rem; font-weight: 800; color: #475569; text-transform: uppercase;">File Size</th>
+                                    <th style="padding: 0.85rem 1rem; font-size: 0.78rem; font-weight: 800; color: #475569; text-transform: uppercase;">Upload Date</th>
+                                    <th style="padding: 0.85rem 1rem; font-size: 0.78rem; font-weight: 800; color: #475569; text-transform: uppercase;">Active Primary</th>
+                                    <th style="padding: 0.85rem 1rem; font-size: 0.78rem; font-weight: 800; color: #475569; text-transform: uppercase;">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for r in resumes %}
+                                <tr style="border-bottom: 1px solid #F1F5F9;">
+                                    <td style="padding: 1rem; font-weight: 700; color: #0F172A;">
+                                        <i class="fa-solid fa-file-pdf" style="color: #EF4444; margin-right: 0.5rem; font-size: 1.1rem;"></i>
+                                        {{ r.filename }}
+                                    </td>
+                                    <td style="padding: 1rem; font-size: 0.82rem; color: #64748B;">
+                                        {{ (r.file_size / 1024)|round(1) }} KB
+                                    </td>
+                                    <td style="padding: 1rem; font-size: 0.82rem; color: #64748B;">
+                                        {{ r.uploaded_at[:10] if r.uploaded_at else 'Recent' }}
+                                    </td>
+                                    <td style="padding: 1rem;">
+                                        {% if r.is_primary %}
+                                        <span style="background: #ECFDF5; color: #059669; border: 1px solid #A7F3D0; font-size: 0.75rem; font-weight: 800; padding: 0.25rem 0.65rem; border-radius: 999px;">
+                                            <i class="fa-solid fa-star"></i> Primary Active
+                                        </span>
+                                        {% else %}
+                                        <form action="{{ url_for('set_primary_resume', resume_id=r.id) }}" method="POST" style="margin: 0;">
+                                            <button type="submit" class="vit-action-pill" style="font-size: 0.75rem; padding: 0.25rem 0.65rem;">
+                                                Set as Primary
+                                            </button>
+                                        </form>
+                                        {% endif %}
+                                    </td>
+                                    <td style="padding: 1rem;">
+                                        <div style="display: flex; gap: 0.5rem; align-items: center;">
+                                            <!-- Preview / Download -->
+                                            <a href="/{{ r.file_path }}" target="_blank" class="vit-action-pill" style="font-size: 0.75rem; padding: 0.35rem 0.65rem; color: #2563EB;">
+                                                <i class="fa-solid fa-eye"></i> Preview
+                                            </a>
+                                            <a href="/{{ r.file_path }}" download class="vit-action-pill" style="font-size: 0.75rem; padding: 0.35rem 0.65rem; color: #059669;">
+                                                <i class="fa-solid fa-download"></i> Download
+                                            </a>
+                                            <!-- Delete -->
+                                            <form action="{{ url_for('delete_student_resume', resume_id=r.id) }}" method="POST" onsubmit="return confirm('Delete this resume?');" style="margin: 0;">
+                                                <button type="submit" class="vit-action-pill" style="font-size: 0.75rem; padding: 0.35rem 0.65rem; color: #DC2626; border-color: rgba(220, 38, 38, 0.3); background: rgba(220, 38, 38, 0.05);">
+                                                    <i class="fa-solid fa-trash"></i>
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <div style="text-align: center; padding: 3rem 1.5rem; background: #F8FAFC; border-radius: 16px; border: 2px dashed #E2E8F0;">
+                        <i class="fa-solid fa-file-circle-plus" style="font-size: 2rem; color: #94A3B8; margin-bottom: 0.75rem;"></i>
+                        <h4 style="font-size: 1.1rem; font-weight: 800; color: #0F172A; margin: 0 0 0.25rem 0;">No resumes uploaded yet</h4>
+                        <p style="font-size: 0.85rem; color: #64748B;">Upload your PDF or DOCX resume using the form above to easily apply for volunteer roles.</p>
+                    </div>
+                    {% endif %}
+
+                </div>
+
+            </div>
+
+        </main>
+
+    </div>
+
+</body>
+</html>

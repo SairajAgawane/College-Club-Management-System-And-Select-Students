@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Club Recommendations - VIT Pune</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261207_v2">
+</head>
+<body style="margin: 0; background-color: #F4F7FB; color: #1E293B;">
+
+    <div class="vit-dashboard-layout">
+        <!-- SIDEBAR -->
+        <aside class="vit-sidebar">
+            <div class="vit-sidebar-brand">
+                <div class="vit-logo-badge">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i>
+                </div>
+                <div class="vit-brand-text">
+                    <h2>AI MATCH</h2>
+                    <p>VIT Engine</p>
+                </div>
+            </div>
+
+            <ul class="vit-nav-menu">
+                <li class="vit-nav-item"><a href="{{ url_for('vit_dashboard') }}"><i class="fa-solid fa-gauge-high"></i><span>Dashboard</span></a></li>
+                <li class="vit-nav-item"><a href="{{ url_for('clubs') }}"><i class="fa-solid fa-compass"></i><span>Explore Clubs</span></a></li>
+                <li class="vit-nav-item"><a href="{{ url_for('ai_recommendations') }}" class="active"><i class="fa-solid fa-brain"></i><span>AI Match</span></a></li>
+                <li class="vit-nav-item"><a href="{{ url_for('student_profile') }}"><i class="fa-solid fa-user-gear"></i><span>Update Interests</span></a></li>
+            </ul>
+
+            <div class="vit-sidebar-footer">
+                <a href="{{ url_for('vit_dashboard') }}" class="vit-action-pill" style="width: 100%; justify-content: center;">
+                    <i class="fa-solid fa-arrow-left"></i> Main Dashboard
+                </a>
+            </div>
+        </aside>
+
+        <!-- MAIN -->
+        <main class="vit-main-content">
+            <header class="vit-topbar">
+                <div>
+                    <h2 style="font-size: 1.25rem; font-weight: 800; margin: 0; color: #FFFFFF;">
+                        AI-Driven Club & Chapter Recommendation System
+                    </h2>
+                    <span style="font-size: 0.8rem; color: #38BDF8;">
+                        Matching candidate skillset vector with club technical domain and recruitment needs
+                    </span>
+                </div>
+                <a href="{{ url_for('student_profile') }}" class="vit-action-pill">
+                    <i class="fa-solid fa-sliders"></i> Adjust My Profile Skills
+                </a>
+            </header>
+
+            <div class="vit-dashboard-body">
+                <!-- Profile Persona Card -->
+                <div class="vit-welcome-banner">
+                    <div>
+                        <span style="font-size: 0.75rem; text-transform: uppercase; color: #38BDF8; font-weight: 700;">Analyzed Student Profile</span>
+                        <h2 style="font-size: 1.5rem; color: #FFF; margin: 0.25rem 0;">{{ student.name }} &bull; {{ student.department }}</h2>
+                        <p style="color: #BAE6FD; font-size: 0.88rem;">
+                            <strong>Extracted Skills:</strong> {{ student.skills or 'Python, C++, Machine Learning, Discrete Math' }}<br>
+                            <strong>Stated Interests:</strong> {{ student.interests or 'Competitive Coding, Robotics, System Architecture' }}
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Recommended Clubs Grid -->
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 1.5rem;">
+                    {% for rec in recommendations %}
+                    <div class="vit-section-card" style="display: flex; flex-direction: column; justify-content: space-between;">
+                        <div>
+                            <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1rem;">
+                                <div style="display: flex; gap: 0.75rem; align-items: center;">
+                                    <div style="width: 44px; height: 44px; border-radius: 10px; background: rgba(56, 189, 248, 0.15); color: #38BDF8; display: flex; align-items: center; justify-content: center; font-size: 1.25rem;">
+                                        <i class="fa-solid {{ rec.club.icon }}"></i>
+                                    </div>
+                                    <div>
+                                        <h3 style="font-size: 1.1rem; font-weight: 800; color: #FFFFFF; margin: 0;">{{ rec.club.name }}</h3>
+                                        <span style="font-size: 0.75rem; color: #94A3B8;">{{ rec.club.category }}</span>
+                                    </div>
+                                </div>
+                                <div style="text-align: right;">
+                                    <span style="font-size: 1.35rem; font-weight: 900; color: #10B981;">
+                                        {{ rec.match_percentage }}%
+                                    </span>
+                                    <div style="font-size: 0.68rem; color: #34D399; font-weight: 700;">MATCH SCORE</div>
+                                </div>
+                            </div>
+
+                            <!-- Progress Bar -->
+                            <div style="width: 100%; height: 6px; background: rgba(255, 255, 255, 0.08); border-radius: 999px; overflow: hidden; margin-bottom: 1rem;">
+                                <div style="width: {{ rec.match_percentage }}%; height: 100%; background: linear-gradient(90deg, #10B981, #38BDF8);"></div>
+                            </div>
+
+                            <div style="background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.2); border-radius: 8px; padding: 0.75rem; font-size: 0.82rem; color: #BAE6FD; margin-bottom: 1rem;">
+                                <i class="fa-solid fa-brain" style="color: #38BDF8;"></i> <strong>Reason:</strong> {{ rec.reason }}
+                            </div>
+
+                            <p style="font-size: 0.85rem; color: #94A3B8; line-height: 1.4; margin-bottom: 1rem;">
+                                {{ rec.club.description }}
+                            </p>
+                        </div>
+
+                        <div style="display: flex; gap: 0.75rem;">
+                            <a href="{{ url_for('club_details', club_id=rec.club.id) }}" class="vit-action-pill" style="flex: 1; justify-content: center;">
+                                View Details
+                            </a>
+                            <a href="{{ url_for('club_details', club_id=rec.club.id) }}#join" class="vit-action-pill" style="background: #1D4ED8; color: #FFF; flex: 1; justify-content: center;">
+                                Apply Now
+                            </a>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </main>
+    </div>
+</body>
+</html>

@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Report Problem / Issue - VIT Club Hub</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261207_v2">
+    <style>
+        .fg { display: flex; flex-direction: column; gap: 0.35rem; margin-bottom: 0.85rem; }
+        .fg label { font-size: 0.78rem; font-weight: 700; color: #334155; }
+        .fg input, .fg select, .fg textarea { padding: 0.62rem 0.85rem; border: 1px solid #CBD5E1; border-radius: 10px; font-family: inherit; background: #FFF; }
+    </style>
+</head>
+<body style="margin: 0; background-color: #F8FAFC; color: #1E293B; font-family: 'Plus Jakarta Sans', sans-serif;">
+    <div style="display: flex; min-height: 100vh;">
+        {% if admin['role'] in ['Club President', 'President'] %}
+            {% include 'components/president_sidebar.html' %}
+        {% elif admin['role'] in ['Club Secretary', 'Secretary'] %}
+            {% include 'components/secretary_sidebar.html' %}
+        {% else %}
+            {% include 'components/coordinator_sidebar.html' %}
+        {% endif %}
+
+        <main style="flex: 1; min-width: 0;">
+            <header style="background: #FFFFFF; border-bottom: 1px solid #E2E8F0; padding: 1.25rem 2rem;">
+                <h2 style="font-size: 1.35rem; font-weight: 800; margin: 0;">Report Problem / Complaint</h2>
+                <span style="font-size: 0.84rem; color: #64748B;">Submit operational issues or disputes directly to Faculty Admin Governance.</span>
+            </header>
+
+            <div style="padding: 2rem; max-width: 980px;">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}{% for category, message in messages %}
+                        <div style="margin-bottom: 1.25rem; border-radius: 12px; padding: 0.9rem 1.2rem; font-weight: 600; background: #DCFCE7; color: #166534; border: 1px solid #BBF7D0;">{{ message }}</div>
+                    {% endfor %}{% endif %}
+                {% endwith %}
+
+                <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 18px; padding: 1.65rem; margin-bottom: 1.75rem;">
+                    <h3 style="margin: 0 0 1rem 0; font-size: 1.05rem; font-weight: 800;">Submit New Report</h3>
+                    <form method="POST" action="{{ url_for('submit_report_issue') }}" enctype="multipart/form-data">
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem;">
+                            <div class="fg">
+                                <label>Issue Category *</label>
+                                <select name="issue_category" required>
+                                    <option value="Club Operations">Club Operations</option>
+                                    <option value="Venue / Logistics">Venue / Logistics</option>
+                                    <option value="Budget / Expense">Budget / Expense</option>
+                                    <option value="Recruitment / Discipline">Recruitment / Discipline</option>
+                                    <option value="Technical Support">Technical Support</option>
+                                </select>
+                            </div>
+                            <div class="fg"><label>Subject *</label><input type="text" name="subject" required placeholder="Brief summary of the issue"></div>
+                        </div>
+                        <div class="fg"><label>Detailed Description *</label><textarea name="description" rows="3" required></textarea></div>
+                        <div class="fg"><label>Supporting Attachment (Optional)</label><input type="file" name="attachment"></div>
+                        <button type="submit" style="background: #DC2626; color: #FFF; border: none; padding: 0.78rem 1.55rem; border-radius: 10px; font-weight: 800; cursor: pointer;">Submit Report to Faculty Admin</button>
+                    </form>
+                </div>
+
+                <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 18px; padding: 1.5rem;">
+                    <h3 style="margin: 0 0 1rem 0; font-size: 1.05rem; font-weight: 800;">My Submitted Reports</h3>
+                    {% if my_reports %}
+                    <div style="display: flex; flex-direction: column; gap: 0.9rem;">
+                        {% for r in my_reports %}
+                        <div style="border: 1px solid #E2E8F0; border-radius: 12px; padding: 1rem; background: #F8FAFC;">
+                            <div style="display: flex; justify-content: space-between; align-items: center;">
+                                <strong>{{ r['report_code'] }} — {{ r['subject'] }}</strong>
+                                <span style="padding: 0.25rem 0.65rem; border-radius: 999px; font-size: 0.74rem; font-weight: 800; background: {% if r['status'] == 'Resolved' %}#DCFCE7;color:#166534;{% else %}#FEF3C7;color:#92400E;{% endif %}">{{ r['status'] }}</span>
+                            </div>
+                            <p style="margin: 0.35rem 0; font-size: 0.85rem; color: #334155;">{{ r['description'] }}</p>
+                            {% if r['admin_reply'] %}<div style="font-size: 0.82rem; color: #1D4ED8; font-weight: 600;">Faculty Admin Reply: {{ r['admin_reply'] }}</div>{% endif %}
+                            {% if r['admin_instructions'] %}<div style="font-size: 0.82rem; color: #166534;">Instructions: {{ r['admin_instructions'] }}</div>{% endif %}
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}<p style="color:#64748B;margin:0;">No reports submitted yet.</p>{% endif %}
+                </div>
+            </div>
+        </main>
+    </div>
+</body>
+</html>

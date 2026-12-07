@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Apply for {{ position.title }} - ClubHub</title>
+    <!-- Modern Typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261207_v2">
+</head>
+<body style="margin: 0; background-color: #F8FAFC; color: #1E293B;">
+
+    <div class="vit-dashboard-layout">
+        
+        <!-- SIDEBAR -->
+        {% include 'components/student_sidebar.html' %}
+
+        <!-- MAIN -->
+        <main class="vit-main-content">
+            
+            <!-- TOPBAR -->
+            <header class="vit-topbar" style="background: #FFFFFF; border-bottom: 1px solid #E2E8F0; padding: 1.25rem 2rem; display: flex; align-items: center; justify-content: space-between;">
+                <div>
+                    <h2 style="font-size: 1.35rem; font-weight: 800; margin: 0; color: #0F172A;">
+                        Volunteer Application Portal
+                    </h2>
+                    <span style="font-size: 0.82rem; color: #64748B;">
+                        Applying for: <strong>{{ position.title }}</strong> &bull; {{ position.club_name }}
+                    </span>
+                </div>
+                
+                <a href="{{ url_for('volunteer_opportunities') }}" class="vit-action-pill">
+                    <i class="fa-solid fa-arrow-left"></i> Back to Opportunities
+                </a>
+            </header>
+
+            <div class="vit-dashboard-body" style="padding: 2rem;">
+                
+                <div style="max-width: 820px; margin: 0 auto;">
+                    
+                    <!-- Form Container -->
+                    <div class="vit-section-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 20px; padding: 2.25rem; box-shadow: 0 4px 20px rgba(0,0,0,0.04);">
+                        
+                        <div style="border-bottom: 1px solid #F1F5F9; padding-bottom: 1.25rem; margin-bottom: 1.75rem;">
+                            <span style="font-size: 0.78rem; text-transform: uppercase; color: #1D4ED8; font-weight: 800; letter-spacing: 0.08em;">
+                                Campus Volunteer Recruitment
+                            </span>
+                            <h1 style="font-size: 1.85rem; font-weight: 900; color: #0F172A; margin: 0.35rem 0; letter-spacing: -0.02em;">
+                                Apply for {{ position.title }}
+                            </h1>
+                            <p style="color: #64748B; margin: 0; font-size: 0.92rem;">
+                                Host Club: <strong>{{ position.club_name }}</strong> &bull; Vacancies: <strong>{{ position.vacancies }}</strong> &bull; Deadline: <strong>{{ position.deadline or '25 December 2026' }}</strong>
+                            </p>
+                        </div>
+
+                        <form action="{{ url_for('apply_volunteer', position_id=position.id) }}" method="POST" enctype="multipart/form-data">
+                            
+                            <!-- Student Profile Information Header -->
+                            <h3 style="font-size: 1.05rem; font-weight: 800; color: #0F172A; margin-bottom: 1rem; display: flex; align-items: center; gap: 0.5rem;">
+                                <i class="fa-solid fa-id-card-clip" style="color: #2563EB;"></i> 1. Candidate Academic Profile
+                            </h3>
+                            
+                            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; margin-bottom: 1rem;">
+                                <div>
+                                    <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #334155; margin-bottom: 0.35rem;">Full Student Name</label>
+                                    <input type="text" value="{{ student.name }}" disabled style="width: 100%; background: #F8FAFC; border: 1px solid #E2E8F0; padding: 0.65rem 0.95rem; border-radius: 10px; color: #64748B; font-size: 0.88rem;">
+                                </div>
+                                <div>
+                                    <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #334155; margin-bottom: 0.35rem;">Student ID / Roll No (PRN)</label>
+                                    <input type="text" value="{{ student.roll_no }}" disabled style="width: 100%; background: #F8FAFC; border: 1px solid #E2E8F0; padding: 0.65rem 0.95rem; border-radius: 10px; color: #64748B; font-size: 0.88rem;">
+                                </div>
+                            </div>
+
+                            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; margin-bottom: 1rem;">
+                                <div>
+                                    <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #334155; margin-bottom: 0.35rem;">College Email</label>
+                                    <input type="email" value="{{ student.email }}" disabled style="width: 100%; background: #F8FAFC; border: 1px solid #E2E8F0; padding: 0.65rem 0.95rem; border-radius: 10px; color: #64748B; font-size: 0.88rem;">
+                                </div>
+                                <div>
+                                    <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #334155; margin-bottom: 0.35rem;">Mobile Number</label>
+                                    <input type="text" value="{{ student.phone }}" disabled style="width: 100%; background: #F8FAFC; border: 1px solid #E2E8F0; padding: 0.65rem 0.95rem; border-radius: 10px; color: #64748B; font-size: 0.88rem;">
+                                </div>
+                            </div>
+
+                            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; margin-bottom: 1.75rem;">
+                                <div>
+                                    <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #334155; margin-bottom: 0.35rem;">Department *</label>
+                                    <input type="text" name="department" value="{{ student.department }}" required style="width: 100%; background: #FFF; border: 1px solid #CBD5E1; padding: 0.65rem 0.95rem; border-radius: 10px; font-size: 0.88rem;">
+                                </div>
+                                <div>
+                                    <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #334155; margin-bottom: 0.35rem;">Academic Year *</label>
+                                    <input type="text" name="academic_year" value="{{ student.year }}" required style="width: 100%; background: #FFF; border: 1px solid #CBD5E1; padding: 0.65rem 0.95rem; border-radius: 10px; font-size: 0.88rem;">
+                                </div>
+                            </div>
+
+                            <!-- Application Specific Fields -->
+                            <h3 style="font-size: 1.05rem; font-weight: 800; color: #0F172A; margin-bottom: 1rem; display: flex; align-items: center; gap: 0.5rem;">
+                                <i class="fa-solid fa-pen-to-square" style="color: #2563EB;"></i> 2. Motivation & Qualifications
+                            </h3>
+
+                            <div style="margin-bottom: 1.25rem;">
+                                <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #334155; margin-bottom: 0.35rem;">
+                                    Why do you want to join this volunteer team? (Statement of Purpose) *
+                                </label>
+                                <textarea name="cover_letter" rows="3" required placeholder="Explain why you are interested in this specific role and how you will contribute..." style="width: 100%; background: #FFF; border: 1px solid #CBD5E1; padding: 0.75rem; border-radius: 10px; font-size: 0.88rem;"></textarea>
+                            </div>
+
+                            <div style="margin-bottom: 1.25rem;">
+                                <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #334155; margin-bottom: 0.35rem;">
+                                    Relevant Skills & Tools (Matching {{ position.skills_required }}) *
+                                </label>
+                                <input type="text" name="skills" value="{{ student.skills or '' }}" required placeholder="e.g. Python, Git, Canva, Communication, Figma" style="width: 100%; background: #FFF; border: 1px solid #CBD5E1; padding: 0.65rem 0.95rem; border-radius: 10px; font-size: 0.88rem;">
+                            </div>
+
+                            <div style="margin-bottom: 1.25rem;">
+                                <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #334155; margin-bottom: 0.35rem;">
+                                    Previous Experience (Clubs, committees, or personal projects)
+                                </label>
+                                <textarea name="experience" rows="2" placeholder="List any relevant volunteer roles, campus fest duties, or technical workshops you attended..." style="width: 100%; background: #FFF; border: 1px solid #CBD5E1; padding: 0.75rem; border-radius: 10px; font-size: 0.88rem;">{{ student.experience or '' }}</textarea>
+                            </div>
+
+                            <!-- Resume Attachment Option -->
+                            <h3 style="font-size: 1.05rem; font-weight: 800; color: #0F172A; margin-bottom: 1rem; display: flex; align-items: center; gap: 0.5rem;">
+                                <i class="fa-solid fa-file-pdf" style="color: #EF4444;"></i> 3. Attach Resume / Portfolio (PDF, DOC, DOCX)
+                            </h3>
+
+                            <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 14px; padding: 1.25rem; margin-bottom: 2rem;">
+                                {% if resumes %}
+                                <div style="margin-bottom: 1rem;">
+                                    <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #334155; margin-bottom: 0.4rem;">
+                                        Select from your existing uploaded resumes:
+                                    </label>
+                                    <select name="resume_choice" style="width: 100%; padding: 0.65rem 0.95rem; border: 1px solid #CBD5E1; border-radius: 10px; font-size: 0.88rem; background: #FFF;">
+                                        {% for r in resumes %}
+                                        <option value="{{ r.file_path }}" {% if r.is_primary %}selected{% endif %}>
+                                            {{ r.filename }} (Uploaded: {{ r.uploaded_at[:10] if r.uploaded_at else 'Recent' }}) {% if r.is_primary %}[Primary Active]{% endif %}
+                                        </option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                                <div style="font-size: 0.8rem; color: #64748B; margin-bottom: 0.75rem;">— OR Upload a new resume for this application: —</div>
+                                {% endif %}
+
+                                <div>
+                                    <input type="file" name="new_resume" accept=".pdf,.doc,.docx" {% if not resumes %}required{% endif %} style="font-size: 0.85rem; color: #475569;">
+                                </div>
+                            </div>
+
+                            <!-- Action Buttons -->
+                            <div style="display: flex; gap: 1rem; align-items: center; border-top: 1px solid #F1F5F9; padding-top: 1.5rem;">
+                                <button type="submit" class="vit-action-pill" style="background: #1D4ED8; color: #FFF; font-weight: 800; border: none; padding: 0.85rem 2.25rem; font-size: 0.95rem; box-shadow: 0 4px 15px rgba(29, 78, 216, 0.3);">
+                                    <i class="fa-solid fa-paper-plane"></i> Submit Volunteer Application
+                                </button>
+                                <a href="{{ url_for('volunteer_opportunities') }}" class="vit-action-pill" style="padding: 0.85rem 1.5rem; color: #64748B;">
+                                    Cancel
+                                </a>
+                            </div>
+
+                        </form>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </main>
+
+    </div>
+
+</body>
+</html>

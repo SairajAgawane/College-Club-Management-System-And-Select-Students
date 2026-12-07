@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Messages &amp; Team Communication - VIT Club Hub</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261207_v2">
+    <style>
+        .fg { display: flex; flex-direction: column; gap: 0.35rem; margin-bottom: 0.85rem; }
+        .fg label { font-size: 0.78rem; font-weight: 700; color: #334155; }
+        .fg input, .fg select, .fg textarea { padding: 0.65rem 0.85rem; border: 1px solid #CBD5E1; border-radius: 10px; font-family: inherit; font-size: 0.88rem; background: #FFF; }
+        .msg-card { border: 1px solid #E2E8F0; border-radius: 14px; padding: 1.05rem; margin-bottom: 0.75rem; background: #FFF; }
+        .msg-card.unread { background: #EFF6FF; border-color: #BFDBFE; }
+    </style>
+</head>
+<body style="margin: 0; background-color: #F8FAFC; color: #1E293B; font-family: 'Plus Jakarta Sans', sans-serif;">
+    <div style="display: flex; min-height: 100vh;">
+        {% if admin['role'] == 'Faculty Admin' %}{% include 'components/faculty_sidebar.html' %}
+        {% elif admin['role'] in ['Club President', 'President'] %}{% include 'components/president_sidebar.html' %}
+        {% elif admin['role'] in ['Club Secretary', 'Secretary'] %}{% include 'components/secretary_sidebar.html' %}
+        {% else %}{% include 'components/coordinator_sidebar.html' %}{% endif %}
+
+        <main style="flex: 1; min-width: 0; overflow-y: auto; padding: 2rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.5rem;">
+                <div>
+                    <h2 style="margin: 0; font-size: 1.45rem; font-weight: 800; color: #0F172A;">Messages &amp; Team Communication</h2>
+                    <div style="font-size: 0.84rem; color: #475569; margin-top: 0.25rem;">
+                        Signed in as <strong style="color: #1D4ED8;">{{ admin['full_name'] }}</strong> ({{ admin['role'] }}){% if club %} &bull; <strong>{{ club['name'] }}</strong>{% endif %}
+                    </div>
+                </div>
+                <span style="background: #DBEAFE; color: #1E40AF; padding: 0.45rem 0.9rem; border-radius: 999px; font-size: 0.78rem; font-weight: 800;">
+                    {{ unread_msg_count or 0 }} Unread Messages
+                </span>
+            </div>
+
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}{% for category, message in messages %}
+                <div style="margin-bottom: 1.2rem; padding: 0.9rem 1.2rem; border-radius: 12px; font-weight: 600;
+                    {% if category == 'danger' %}background:#FEE2E2;color:#991B1B;border:1px solid #FECACA;
+                    {% elif category == 'success' %}background:#DCFCE7;color:#166534;border:1px solid #BBF7D0;
+                    {% else %}background:#EFF6FF;color:#1E40AF;border:1px solid #BFDBFE;{% endif %}">{{ message }}</div>
+                {% endfor %}{% endif %}
+            {% endwith %}
+
+            <!-- Compose New Message -->
+            <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 18px; padding: 1.5rem; margin-bottom: 1.75rem;">
+                <h3 style="margin: 0 0 1rem 0; font-size: 1.05rem; font-weight: 800; color: #0F172A;"><i class="fa-solid fa-paper-plane" style="color:#2563EB;"></i> Compose New Message</h3>
+                <form method="POST" action="{{ url_for('internal_messages') }}">
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem;">
+                        <div class="fg">
+                            <label>Select Recipient (Leadership / Team / Student) *</label>
+                            <select name="recipient_key" required>
+                                <option value="">Choose recipient...</option>
+                                {% if recipients %}
+                                <optgroup label="Leadership &amp; Institutional Roles">
+                                    {% for rec in recipients %}
+                                    <option value="admin:{{ rec['id'] }}">{{ rec['full_name'] }} — {{ rec['role'] }} ({{ rec['club_name'] }})</option>
+                                    {% endfor %}
+                                </optgroup>
+                                {% endif %}
+                                {% if student_recipients %}
+                                <optgroup label="Students / Applicants">
+                                    {% for sr in student_recipients %}
+                                    <option value="student:{{ sr['id'] }}" {% if preselect_student_id and preselect_student_id == sr['id'] %}selected{% endif %}>{{ sr['full_name'] }} ({{ sr['roll_no'] }} &bull; {{ sr['year'] }})</option>
+                                    {% endfor %}
+                                </optgroup>
+                                {% endif %}
+                            </select>
+                        </div>
+                        <div class="fg">
+                            <label>Subject *</label>
+                            <input type="text" name="subject" required placeholder="e.g. Application Update / Volunteer Briefing">
+                        </div>
+                    </div>
+                    <div class="fg">
+                        <label>Message *</label>
+                        <textarea name="content" rows="3" required placeholder="Write your message clearly..."></textarea>
+                    </div>
+                    <button type="submit" style="background: #2563EB; color: #FFF; border: none; padding: 0.72rem 1.5rem; border-radius: 10px; font-weight: 800; cursor: pointer;">
+                        <i class="fa-solid fa-paper-plane"></i> Send Message
+                    </button>
+                </form>
+            </div>
+
+            <!-- Inbox & Sent Messages -->
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 1.5rem;">
+                <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 18px; padding: 1.4rem;">
+                    <h3 style="margin: 0 0 1rem 0; font-size: 1.05rem; font-weight: 800;"><i class="fa-solid fa-inbox" style="color:#2563EB;"></i> Inbox ({{ inbox|length }})</h3>
+                    {% for m in inbox %}
+                    <div class="msg-card {{ 'unread' if not m['is_read'] else '' }}">
+                        <div style="display: flex; justify-content: space-between; align-items: start; gap: 0.5rem;">
+                            <div>
+                                <div style="font-weight: 800; color: #0F172A;">{{ m['subject'] }}</div>
+                                <div style="font-size: 0.78rem; color: #475569;">From: <strong style="color:#1D4ED8;">{{ m['sender_name'] }}</strong> ({{ m['sender_role'] }}){% if m['club_name'] %} &bull; {{ m['club_name'] }}{% endif %}</div>
+                            </div>
+                            <span style="font-size: 0.72rem; color: #64748B;">{{ (m['created_at']|string)[:16] }}</span>
+                        </div>
+                        <p style="margin: 0.6rem 0; font-size: 0.86rem; color: #1E293B; line-height: 1.5;">{{ m['content'] }}</p>
+                        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center;">
+                            {% if not m['is_read'] %}
+                            <form method="POST" action="{{ url_for('mark_message_read', msg_id=m['id']) }}" style="display:inline;">
+                                <button type="submit" style="background:#FFF;border:1px solid #CBD5E1;padding:0.32rem 0.7rem;border-radius:8px;font-size:0.75rem;font-weight:700;cursor:pointer;">Mark Read</button>
+                            </form>
+                            {% endif %}
+                            {% if m['sender_admin_id'] or m['sender_student_id'] %}
+                            <button type="button" onclick="var el=document.getElementById('reply_{{ m['id'] }}'); el.style.display = el.style.display==='none'?'block':'none';" style="background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE;padding:0.32rem 0.75rem;border-radius:8px;font-size:0.75rem;font-weight:700;cursor:pointer;">
+                                <i class="fa-solid fa-reply"></i> Reply
+                            </button>
+                            {% endif %}
+                        </div>
+                        {% if m['sender_admin_id'] or m['sender_student_id'] %}
+                        <form id="reply_{{ m['id'] }}" method="POST" action="{{ url_for('internal_messages') }}" style="display:none;margin-top:0.75rem;padding-top:0.75rem;border-top:1px dashed #CBD5E1;">
+                            {% if m['sender_student_id'] %}
+                            <input type="hidden" name="receiver_student_id" value="{{ m['sender_student_id'] }}">
+                            {% else %}
+                            <input type="hidden" name="receiver_admin_id" value="{{ m['sender_admin_id'] }}">
+                            {% endif %}
+                            <input type="hidden" name="parent_message_id" value="{{ m['id'] }}">
+                            <input type="hidden" name="subject" value="Re: {{ m['subject'] }}">
+                            <textarea name="content" rows="2" required placeholder="Write reply to {{ m['sender_name'] }}..." style="width:100%;box-sizing:border-box;padding:0.5rem;border:1px solid #CBD5E1;border-radius:8px;margin-bottom:0.45rem;font-family:inherit;"></textarea>
+                            <button type="submit" style="background:#059669;color:#FFF;border:none;padding:0.42rem 0.9rem;border-radius:8px;font-size:0.76rem;font-weight:700;cursor:pointer;">Send Reply</button>
+                        </form>
+                        {% endif %}
+                    </div>
+                    {% else %}<p style="color:#64748B;margin:0;">Inbox is empty.</p>{% endfor %}
+                </div>
+
+                <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 18px; padding: 1.4rem;">
+                    <h3 style="margin: 0 0 1rem 0; font-size: 1.05rem; font-weight: 800;"><i class="fa-solid fa-paper-plane" style="color:#059669;"></i> Sent Messages ({{ sent|length }})</h3>
+                    {% for m in sent %}
+                    <div class="msg-card" style="background:#F8FAFC;">
+                        <div style="display: flex; justify-content: space-between;">
+                            <div>
+                                <div style="font-weight: 800; color: #0F172A;">{{ m['subject'] }}</div>
+                                <div style="font-size: 0.78rem; color: #475569;">To: <strong style="color:#059669;">{{ m['receiver_name'] }}</strong> ({{ m['receiver_role'] }})</div>
+                            </div>
+                            <span style="font-size: 0.72rem; color: #64748B;">{{ (m['created_at']|string)[:16] }}</span>
+                        </div>
+                        <p style="margin: 0.55rem 0 0 0; font-size: 0.85rem; color: #334155;">{{ m['content'] }}</p>
+                    </div>
+                    {% else %}<p style="color:#64748B;margin:0;">No sent messages yet.</p>{% endfor %}
+                </div>
+            </div>
+        </main>
+    </div>
+</body>
+</html>

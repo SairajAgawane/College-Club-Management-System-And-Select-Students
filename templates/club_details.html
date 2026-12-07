@@ -1,0 +1,295 @@
+{% extends "base.html" %}
+
+{% block title %}{{ club.name }} - Details & Activities{% endblock %}
+
+{% block content %}
+<section class="section" style="padding-top: 2.5rem;">
+    <div class="container">
+        <!-- Breadcrumb & Back -->
+        <div style="margin-bottom: 1.5rem; display: flex; align-items: center; justify-content: space-between;">
+            <a href="{{ url_for('clubs') }}" class="btn btn-secondary btn-sm">
+                <i class="fa-solid fa-arrow-left"></i> Back to Clubs
+            </a>
+            <span class="badge badge-purple" style="font-size: 0.85rem; padding: 0.4rem 0.85rem;">
+                <i class="fa-solid fa-shapes"></i> Estd. {{ club.established_year or '2020' }}
+            </span>
+        </div>
+
+        <!-- Club Hero Banner -->
+        <div class="glass-card" style="margin-bottom: 2.5rem; overflow: hidden; border-color: var(--border-glow);">
+            <div style="height: 240px; background-image: url('{{ club.image_url }}'); background-size: cover; background-position: center; position: relative;">
+                <div style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(10, 14, 26, 0.4) 0%, rgba(10, 14, 26, 0.95) 100%);"></div>
+                <div style="position: absolute; bottom: 1.5rem; left: 2rem; right: 2rem; display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: gap;">
+                    <div style="display: flex; align-items: center; gap: 1.5rem;">
+                        <div style="width: 76px; height: 76px; border-radius: var(--radius-md); background: var(--bg-secondary); border: 2px solid var(--border-glow); display: flex; align-items: center; justify-content: center; font-size: 2.2rem; color: var(--primary-light); box-shadow: var(--shadow-lg);">
+                            <i class="fa-solid {{ club.icon }}"></i>
+                        </div>
+                        <div>
+                            <span class="badge badge-cyan" style="margin-bottom: 0.4rem;">{{ club.category }}</span>
+                            <h1 style="font-size: 2.3rem; font-weight: 800; line-height: 1.2;">{{ club.name }}</h1>
+                        </div>
+                    </div>
+
+                    <div style="display: flex; gap: 1rem; align-items: center; margin-top: 1rem;">
+                        {% if user_status == 'Approved' %}
+                            <div style="display: flex; align-items: center; gap: 0.75rem;">
+                                <span class="badge badge-success" style="padding: 0.6rem 1rem; font-size: 0.9rem;">
+                                    <i class="fa-solid fa-circle-check"></i> Member Active
+                                </span>
+                                <form action="{{ url_for('leave_club', club_id=club.id) }}" method="POST" onsubmit="return confirm('Are you sure you want to leave this club?');">
+                                    <button type="submit" class="btn btn-danger btn-sm">
+                                        <i class="fa-solid fa-arrow-right-from-bracket"></i> Leave Club
+                                    </button>
+                                </form>
+                            </div>
+                        {% elif user_status == 'Interview Scheduled' %}
+                            <span class="badge badge-purple" style="padding: 0.6rem 1rem; font-size: 0.9rem; border: 1px solid #c084fc;">
+                                <i class="fa-solid fa-calendar-check"></i> Interview Scheduled
+                            </span>
+                        {% elif user_status == 'Pending' %}
+                            <span class="badge badge-warning" style="padding: 0.6rem 1rem; font-size: 0.9rem;">
+                                <i class="fa-solid fa-hourglass-half"></i> Application Under Review
+                            </span>
+                        {% elif student_logged_in %}
+                            <a href="#join-form-modal" onclick="document.getElementById('applicationModal').style.display = 'flex';" class="btn btn-primary btn-lg btn-glow">
+                                <i class="fa-solid fa-user-plus"></i> Apply to Join Club
+                            </a>
+                        {% else %}
+                            <a href="{{ url_for('register', club_id=club.id) }}" class="btn btn-primary btn-lg btn-glow">
+                                <i class="fa-solid fa-user-plus"></i> Register to Join
+                            </a>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Grid Layout: Club Details & Sidebar -->
+        <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 2rem; align-items: start;">
+            <!-- Left Column: Description & Events -->
+            <div>
+                <!-- About section -->
+                <div class="glass-card card-padding" style="margin-bottom: 2rem;">
+                    <h2 style="font-size: 1.5rem; font-weight: 700; margin-bottom: 1rem; display: flex; align-items: center; gap: 0.6rem;">
+                        <i class="fa-solid fa-circle-info" style="color: var(--secondary);"></i> About the Club
+                    </h2>
+                    <p style="color: var(--text-secondary); line-height: 1.8; font-size: 1.02rem; margin-bottom: 1.5rem;">
+                        {{ club.description }}
+                    </p>
+
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem;">
+                        <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-glass); border-radius: var(--radius-md); padding: 1.25rem;">
+                            <div style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.35rem;">Weekly Schedule</div>
+                            <div style="font-weight: 600; color: var(--text-primary);">
+                                <i class="fa-regular fa-clock" style="color: var(--accent);"></i> {{ club.meeting_schedule or 'Weekly meeting every Wednesday' }}
+                            </div>
+                        </div>
+
+                        <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-glass); border-radius: var(--radius-md); padding: 1.25rem;">
+                            <div style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.35rem;">Active Membership</div>
+                            <div style="font-weight: 600; color: var(--text-primary);">
+                                <i class="fa-solid fa-users" style="color: var(--primary-light);"></i> {{ members_count }} Students Enrolled
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Club Upcoming Events -->
+                <div class="glass-card card-padding">
+                    <h2 style="font-size: 1.5rem; font-weight: 700; margin-bottom: 1.25rem; display: flex; align-items: center; gap: 0.6rem;">
+                        <i class="fa-solid fa-calendar-star" style="color: var(--accent);"></i> Organized Events & Workshops
+                    </h2>
+
+                    {% if events %}
+                        <div style="display: flex; flex-direction: column; gap: 1.25rem;">
+                            {% for event in events %}
+                            <div style="background: rgba(15, 20, 38, 0.7); border: 1px solid var(--border-glass); border-radius: var(--radius-md); padding: 1.25rem;">
+                                <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.5rem;">
+                                    <h3 style="font-size: 1.15rem; font-weight: 700;">{{ event.title }}</h3>
+                                    <span class="badge badge-primary">{{ event.date }}</span>
+                                </div>
+                                <p style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 1rem;">
+                                    {{ event.description }}
+                                </p>
+                                <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.85rem; color: var(--text-muted); flex-wrap: wrap; gap: 0.5rem;">
+                                    <div><i class="fa-solid fa-location-dot" style="color: var(--secondary);"></i> {{ event.venue }} ({{ event.time }})</div>
+                                    {% if student_logged_in %}
+                                        <form action="{{ url_for('register_event', event_id=event.id) }}" method="POST">
+                                            <button type="submit" class="btn btn-primary btn-sm btn-glow">
+                                                <i class="fa-solid fa-ticket"></i> Attend Event
+                                            </button>
+                                        </form>
+                                    {% else %}
+                                        <a href="{{ url_for('login') }}" class="btn btn-primary btn-sm">Attend Event</a>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <div style="text-align: center; padding: 2rem 1rem; color: var(--text-secondary);">
+                            <i class="fa-regular fa-calendar" style="font-size: 2.2rem; margin-bottom: 0.75rem; color: var(--text-muted);"></i>
+                            <p>No upcoming events announced yet. Stay tuned!</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Right Column: Leadership & Contact Info -->
+            <div>
+                <div class="glass-card card-padding" style="margin-bottom: 1.5rem;">
+                    <h3 style="font-size: 1.2rem; font-weight: 700; margin-bottom: 1.25rem; display: flex; align-items: center; gap: 0.5rem;">
+                        <i class="fa-solid fa-user-group" style="color: var(--primary-light);"></i> Leadership & Coordinators
+                    </h3>
+
+                    <!-- Faculty Coordinator -->
+                    <div style="margin-bottom: 1.25rem; padding-bottom: 1.25rem; border-bottom: 1px solid var(--border-glass);">
+                        <span style="font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--secondary); font-weight: 700;">Faculty Coordinator</span>
+                        <div style="font-size: 1.05rem; font-weight: 700; color: var(--text-primary); margin-top: 0.25rem;">
+                            {{ club.faculty_coordinator }}
+                        </div>
+                        {% if club.faculty_phone %}
+                        <div style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 0.35rem;">
+                            <i class="fa-solid fa-phone" style="color: var(--accent); margin-right: 0.4rem;"></i> {{ club.faculty_phone }}
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <!-- Student Coordinator -->
+                    <div style="margin-bottom: 1.25rem; padding-bottom: 1.25rem; border-bottom: 1px solid var(--border-glass);">
+                        <span style="font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--primary-light); font-weight: 700;">Student Coordinator / President</span>
+                        <div style="font-size: 1.05rem; font-weight: 700; color: var(--text-primary); margin-top: 0.25rem;">
+                            {{ club.student_coordinator }}
+                        </div>
+                        {% if club.student_phone %}
+                        <div style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 0.35rem;">
+                            <i class="fa-solid fa-phone" style="color: var(--accent); margin-right: 0.4rem;"></i> {{ club.student_phone }}
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <!-- Club Official Email -->
+                    <div>
+                        <span style="font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--accent); font-weight: 700;">Club Office</span>
+                        <div style="font-size: 0.9rem; color: var(--text-secondary); margin-top: 0.35rem;">
+                            <i class="fa-solid fa-envelope" style="color: var(--primary-light); margin-right: 0.4rem;"></i> {{ club.email or 'contact@enggcollege.edu' }}
+                        </div>
+                    </div>
+                </div>
+
+                <div class="glass-card card-padding" style="text-align: center;">
+                    <i class="fa-solid fa-certificate" style="font-size: 2rem; color: var(--warning); margin-bottom: 0.75rem;"></i>
+                    <h4 style="font-size: 1.1rem; font-weight: 700; margin-bottom: 0.5rem;">Activity Credits & Perks</h4>
+                    <p style="font-size: 0.85rem; color: var(--text-secondary); line-height: 1.6;">
+                        Members of this club earn academic co-curricular credits, event hosting experience, and priority registration for college fests.
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Student Application Status Card (If already applied) -->
+        {% if user_application %}
+        <div class="glass-card card-padding" style="margin-top: 2rem; border-color: {% if user_status == 'Approved' %}#10b981{% elif user_status == 'Interview Scheduled' %}#8b5cf6{% else %}#f59e0b{% endif %};">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem;">
+                <div>
+                    <h3 style="font-size: 1.3rem; font-weight: 700; margin-bottom: 0.5rem;">
+                        <i class="fa-solid fa-clipboard-check" style="color: var(--primary-light);"></i> Your Application Status: 
+                        <span style="color: {% if user_status == 'Approved' %}#34d399{% elif user_status == 'Interview Scheduled' %}#c084fc{% else %}#fbbf24{% endif %};">
+                            {{ user_status }}
+                        </span>
+                    </h3>
+                    <p style="color: var(--text-secondary); font-size: 0.95rem;">
+                        Submitted on: {{ user_application.registered_at }}
+                    </p>
+                </div>
+                {% if user_status == 'Interview Scheduled' %}
+                <div style="background: rgba(139, 92, 246, 0.15); border: 1px solid rgba(139, 92, 246, 0.4); border-radius: var(--radius-md); padding: 1rem 1.5rem; text-align: left;">
+                    <h4 style="color: #c084fc; font-size: 1.1rem; margin-bottom: 0.5rem;">
+                        <i class="fa-solid fa-calendar-day"></i> Interview Details Announced by Admin
+                    </h4>
+                    <div style="font-size: 0.95rem; margin-bottom: 0.35rem;">
+                        <strong>Date:</strong> {{ user_application.interview_date }} &nbsp;|&nbsp; <strong>Time:</strong> {{ user_application.interview_time }}
+                    </div>
+                    <div style="font-size: 0.95rem; margin-bottom: 0.35rem;">
+                        <strong>Venue:</strong> {{ user_application.interview_venue or 'College Tech Council Room' }}
+                    </div>
+                    {% if user_application.interview_notes %}
+                    <div style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 0.4rem;">
+                        <em>Instructions: {{ user_application.interview_notes }}</em>
+                    </div>
+                    {% endif %}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Modal for Applying with Interests and Skills -->
+        <div id="applicationModal" class="modal-overlay" style="display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.75); backdrop-filter: blur(8px); z-index: 1000; align-items: center; justify-content: center; padding: 1rem;">
+            <div class="glass-card" style="max-width: 560px; width: 100%; padding: 2rem; border-color: var(--border-glow); position: relative;">
+                <button type="button" onclick="document.getElementById('applicationModal').style.display = 'none';" style="position: absolute; right: 1.5rem; top: 1.5rem; background: none; border: none; color: var(--text-muted); font-size: 1.5rem; cursor: pointer;">&times;</button>
+                <div style="display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1.25rem;">
+                    <div style="width: 44px; height: 44px; border-radius: var(--radius-sm); background: var(--gradient-brand); display: flex; align-items: center; justify-content: center; font-size: 1.25rem; color: white;">
+                        <i class="fa-solid fa-file-pen"></i>
+                    </div>
+                    <div>
+                        <h3 style="font-size: 1.35rem; font-weight: 700;">Join {{ club.name }}</h3>
+                        <p style="font-size: 0.85rem; color: var(--text-secondary);">Submit your interests & skills for the student selection round</p>
+                    </div>
+                </div>
+
+                <form action="{{ url_for('join_club', club_id=club.id) }}" method="POST">
+                    <div style="background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 10px; padding: 0.85rem 1rem; margin-bottom: 1.25rem; font-size: 0.88rem; color: #1E40AF;">
+                        <i class="fa-solid fa-clipboard-question" style="color: #2563EB;"></i> <strong>Club Membership & Interview Screening Questionnaire:</strong><br>
+                        Please fill in your authentic details. Your answers will be reviewed by the Club Coordinator & Secretary to schedule your interview round.
+                    </div>
+
+                    <div class="form-group" style="margin-bottom: 1rem;">
+                        <label class="form-label" for="interests" style="font-weight: 700; color: #0F172A;">
+                            <i class="fa-solid fa-heart" style="color: #EC4899;"></i> 1. Hobbies & Interests (तुमच्या आवडीनिवडी व छंद)
+                        </label>
+                        <input type="text" id="interests" name="interests" class="form-control" placeholder="e.g. Competitive Coding, Robotics, Photography, Video Editing, Event Management, Singing..." required>
+                    </div>
+
+                    <div class="form-group" style="margin-bottom: 1rem;">
+                        <label class="form-label" for="skills" style="font-weight: 700; color: #0F172A;">
+                            <i class="fa-solid fa-screwdriver-wrench" style="color: #0284C7;"></i> 2. Technical / Creative Skills (तुमची कौशल्ये)
+                        </label>
+                        <input type="text" id="skills" name="skills" class="form-control" placeholder="e.g. Python, C++, React, Graphic Design, Public Speaking, Anchoring, Social Media..." required>
+                    </div>
+
+                    <div class="form-group" style="margin-bottom: 1rem;">
+                        <label class="form-label" for="past_experience" style="font-weight: 700; color: #0F172A;">
+                            <i class="fa-solid fa-briefcase" style="color: #10B981;"></i> 3. Past Experience / Projects / Hackathons (मागील अनुभव)
+                        </label>
+                        <textarea id="past_experience" name="past_experience" class="form-control" rows="2" placeholder="Mention any past projects, hackathons, school/college committees, or workshops you attended..."></textarea>
+                    </div>
+
+                    <div class="form-group" style="margin-bottom: 1rem;">
+                        <label class="form-label" for="reason" style="font-weight: 700; color: #0F172A;">
+                            <i class="fa-solid fa-bullseye" style="color: #F59E0B;"></i> 4. Why do you want to join this club? (हा क्लब का जॉईन करायचा आहे?)
+                        </label>
+                        <textarea id="reason" name="reason" class="form-control" rows="2" placeholder="Tell the club coordinator & secretary how you can contribute to the club and what you want to learn..." required></textarea>
+                    </div>
+
+                    <div class="form-group" style="margin-bottom: 1.25rem;">
+                        <label class="form-label" for="portfolio_url" style="font-weight: 700; color: #0F172A;">
+                            <i class="fa-solid fa-link" style="color: #8B5CF6;"></i> 5. Portfolio / GitHub / LinkedIn / Resume Link (Optional)
+                        </label>
+                        <input type="url" id="portfolio_url" name="portfolio_url" class="form-control" placeholder="https://github.com/yourname or LinkedIn Profile URL">
+                    </div>
+
+                    <div style="display: flex; gap: 0.75rem; justify-content: flex-end;">
+                        <button type="button" onclick="document.getElementById('applicationModal').style.display = 'none';" class="btn btn-secondary">
+                            Cancel
+                        </button>
+                        <button type="submit" class="btn btn-primary btn-glow">
+                            <i class="fa-solid fa-paper-plane"></i> Submit Application
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

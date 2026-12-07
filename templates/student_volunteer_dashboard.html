@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Dashboard - VIT Club Hub</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261207_v2">
+    <style>
+        .st-stat { background: #FFF; border: 1px solid #E2E8F0; border-radius: 14px; padding: 1rem 1.2rem; }
+        .st-club-card { background: #FFF; border: 1px solid #E2E8F0; border-radius: 16px; padding: 1.2rem; display: flex; flex-direction: column; justify-content: space-between; }
+    </style>
+</head>
+<body style="margin: 0; background-color: #F8FAFC; color: #1E293B; font-family: 'Plus Jakarta Sans', sans-serif;">
+    <div class="vit-dashboard-layout">
+        {% include 'components/student_sidebar.html' %}
+
+        <main class="vit-main-content">
+            <header class="vit-topbar" style="background: #FFFFFF; border-bottom: 1px solid #E2E8F0; padding: 1.25rem 2rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+                <div>
+                    <h2 style="font-size: 1.35rem; font-weight: 800; margin: 0;">Student Dashboard</h2>
+                    <span style="font-size: 0.84rem; color: #64748B;">Welcome, <strong style="color:#0F172A;">{{ student['name'] }}</strong> &bull; {{ student['department'] }} &bull; {{ norm_year }}</span>
+                </div>
+                <div style="display: flex; gap: 0.65rem; flex-wrap: wrap;">
+                    <a href="{{ url_for('explore_clubs_page') }}" style="background: #2563EB; color: #FFF; padding: 0.6rem 1.1rem; border-radius: 10px; font-weight: 700; font-size: 0.83rem; text-decoration: none;">Explore All Clubs</a>
+                    <a href="{{ url_for('student_eligible_positions') }}" style="background: #ECFDF5; color: #065F46; border: 1px solid #A7F3D0; padding: 0.6rem 1.1rem; border-radius: 10px; font-weight: 700; font-size: 0.83rem; text-decoration: none;">Club Requirements</a>
+                    <a href="{{ url_for('student_messages') }}" style="background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE; padding: 0.6rem 1.1rem; border-radius: 10px; font-weight: 700; font-size: 0.83rem; text-decoration: none;">Messages ({{ unread_msgs_count or 0 }})</a>
+                </div>
+            </header>
+
+            <div class="vit-dashboard-body" style="padding: 2rem;">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}{% for category, message in messages %}
+                        <div style="margin-bottom: 1.25rem; border-radius: 12px; padding: 0.9rem 1.2rem; font-weight: 600; background: #EFF6FF; color: #1E40AF; border: 1px solid #BFDBFE;">{{ message }}</div>
+                    {% endfor %}{% endif %}
+                {% endwith %}
+
+                <!-- Student Banner -->
+                <div style="background: linear-gradient(135deg, #0F172A, #1D4ED8); color: #FFF; border-radius: 18px; padding: 1.5rem 1.8rem; margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+                    <div style="display: flex; align-items: center; gap: 1.1rem;">
+                        <div style="width: 62px; height: 62px; border-radius: 50%; background: rgba(255,255,255,0.2); border: 2px solid rgba(255,255,255,0.5); overflow: hidden; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 1.2rem;">
+                            {% if student['profile_picture'] %}
+                            <img src="{{ url_for('static', filename=student['profile_picture'].replace('static/', '', 1)) }}" alt="Photo" style="width:100%;height:100%;object-fit:cover;">
+                            {% else %}{{ student['name'][:2].upper() }}{% endif %}
+                        </div>
+                        <div>
+                            <h2 style="margin: 0; font-size: 1.45rem; font-weight: 800;">{{ student['name'] }}</h2>
+                            <div style="font-size: 0.86rem; color: #DBEAFE;">ID: {{ student['roll_no'] }} &bull; {{ student['department'] }} &bull; {{ norm_year }} (Div {{ student['division'] or 'A' }})</div>
+                        </div>
+                    </div>
+                    <a href="{{ url_for('my_profile_page') }}" style="background: rgba(255,255,255,0.16); color: #FFF; border: 1px solid rgba(255,255,255,0.35); border-radius: 10px; padding: 0.58rem 1rem; font-size: 0.82rem; font-weight: 700; text-decoration: none;">Edit Profile &amp; Resume</a>
+                </div>
+
+                <!-- Application Summary Cards -->
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 1rem; margin-bottom: 1.75rem;">
+                    <div class="st-stat"><div style="font-size:0.74rem;font-weight:700;color:#64748B;">APPLICATIONS SUBMITTED</div><div style="font-size:1.5rem;font-weight:800;color:#0F172A;">{{ app_stats['total'] }}</div></div>
+                    <div class="st-stat"><div style="font-size:0.74rem;font-weight:700;color:#64748B;">ACCEPTED / SELECTED</div><div style="font-size:1.5rem;font-weight:800;color:#059669;">{{ app_stats['accepted'] }}</div></div>
+                    <div class="st-stat"><div style="font-size:0.74rem;font-weight:700;color:#64748B;">PENDING REVIEW</div><div style="font-size:1.5rem;font-weight:800;color:#D97706;">{{ app_stats['pending'] }}</div></div>
+                    <div class="st-stat"><div style="font-size:0.74rem;font-weight:700;color:#64748B;">ACTIVE VIT CLUBS</div><div style="font-size:1.5rem;font-weight:800;color:#2563EB;">{{ approved_clubs|length }}</div></div>
+                </div>
+
+                <!-- A. All Clubs Section (Featured Preview) -->
+                <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 18px; padding: 1.5rem; margin-bottom: 1.75rem;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; gap: 0.5rem;">
+                        <h3 style="margin: 0; font-size: 1.08rem; font-weight: 800;">Available VIT Clubs ({{ approved_clubs|length }})</h3>
+                        <a href="{{ url_for('explore_clubs_page') }}" style="color: #2563EB; font-weight: 700; font-size: 0.84rem; text-decoration: none;">Search, Filter &amp; Apply All Clubs &rarr;</a>
+                    </div>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 1rem;">
+                        {% for c in approved_clubs[:6] %}
+                        <div class="st-club-card">
+                            <div>
+                                <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;margin-bottom:0.4rem;">
+                                    <span style="background:#EFF6FF;color:#1D4ED8;padding:0.2rem 0.6rem;border-radius:999px;font-size:0.7rem;font-weight:800;">{{ c['category'] }}</span>
+                                </div>
+                                <h4 style="margin: 0 0 0.35rem 0; font-size: 1.05rem; font-weight: 800; color: #0F172A;">{{ c['name'] }}</h4>
+                                <p style="margin: 0 0 0.6rem 0; font-size: 0.8rem; color: #475569; line-height: 1.45;">{{ (c['description'] or 'Active student organization at VIT Pune.')[:105] }}</p>
+                                <div style="background:#F8FAFC;border-radius:10px;padding:0.55rem 0.7rem;font-size:0.74rem;color:#334155;margin-bottom:0.75rem;">
+                                    <div><strong>President:</strong> <span style="color:#1D4ED8;font-weight:700;">{{ c['president_name'] }}</span></div>
+                                    <div><strong>Secretary:</strong> <span style="color:#059669;font-weight:700;">{{ c['secretary_name'] }}</span></div>
+                                    <div><strong>Coordinator:</strong> <span style="font-weight:700;">{{ c['coordinator_names'] }}</span></div>
+                                </div>
+                            </div>
+                            <div style="display:flex;gap:0.5rem;">
+                                <a href="{{ url_for('student_club_detail', club_id=c['id']) }}" style="flex:1;text-align:center;background:#F1F5F9;color:#0F172A;padding:0.52rem;border-radius:9px;font-weight:700;font-size:0.78rem;text-decoration:none;">View Details</a>
+                                <a href="{{ url_for('student_club_register', club_id=c['id'], position='Volunteer') }}" style="flex:1;text-align:center;background:#2563EB;color:#FFF;padding:0.52rem;border-radius:9px;font-weight:700;font-size:0.78rem;text-decoration:none;">Apply Now</a>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <!-- B. Active Club Requirements -->
+                <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 18px; padding: 1.5rem; margin-bottom: 1.75rem;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                        <h3 style="margin: 0; font-size: 1.08rem; font-weight: 800;">Active Club Requirements</h3>
+                        <a href="{{ url_for('student_eligible_positions') }}" style="color: #2563EB; font-weight: 700; font-size: 0.84rem; text-decoration: none;">View All Requirements &rarr;</a>
+                    </div>
+                    {% if eligible_reqs %}
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem;">
+                        {% for req in eligible_reqs %}
+                        <div style="border: 1px solid #E2E8F0; border-radius: 14px; padding: 1.1rem; background: #F8FAFC;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem;">
+                                <span style="background: #DBEAFE; color: #1E40AF; padding: 0.2rem 0.6rem; border-radius: 999px; font-size: 0.72rem; font-weight: 800;">{{ req['position_type'] or 'Volunteer' }}</span>
+                                <span style="font-size: 0.74rem; color: #475569; font-weight: 700;">Vacancies: {{ req['vacancies'] or req['members_required'] }}</span>
+                            </div>
+                            <h4 style="margin: 0 0 0.25rem 0; font-weight: 800; color: #0F172A;">{{ req['club_name'] }} — {{ req['title'] }}</h4>
+                            <div style="font-size: 0.76rem; color: #475569; margin-bottom: 0.35rem;">Posted by: <strong>{{ req['creator_name'] }}</strong> &bull; Deadline: {{ req['deadline'] or 'Open' }}</div>
+                            <p style="margin: 0 0 0.75rem 0; font-size: 0.8rem; color: #334155;">Skills: {{ req['skills_required'] or 'Open' }}</p>
+                            {% if req['id'] in applied_pos_ids %}
+                            <span style="display:inline-block;background:#DCFCE7;color:#166534;padding:0.42rem 0.85rem;border-radius:8px;font-size:0.78rem;font-weight:800;">Applied</span>
+                            {% else %}
+                            <a href="{{ url_for('student_apply_requirement', position_id=req['id']) }}" style="display:inline-block;background:#2563EB;color:#FFF;padding:0.48rem 0.95rem;border-radius:8px;font-size:0.78rem;font-weight:700;text-decoration:none;">Apply Now</a>
+                            {% endif %}
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <p style="color: #64748B; margin: 0;">No active club requirements right now. Use "Explore All Clubs" above to apply directly to any role.</p>
+                    {% endif %}
+                </div>
+
+                <!-- C. My Application Status -->
+                <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 18px; padding: 1.5rem;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                        <h3 style="margin: 0; font-size: 1.08rem; font-weight: 800;">Recent Applications &amp; Approval Tracking</h3>
+                        <a href="{{ url_for('my_applications_page') }}" style="color: #2563EB; font-weight: 700; font-size: 0.84rem; text-decoration: none;">View All</a>
+                    </div>
+                    {% if my_apps %}
+                    <div style="display: flex; flex-direction: column; gap: 0.65rem;">
+                        {% for app in my_apps %}
+                        <div style="border: 1px solid #E2E8F0; border-radius: 12px; padding: 0.85rem 1.05rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.6rem;">
+                            <div>
+                                <strong style="color:#0F172A;">{{ app['club_name'] }}</strong> — {{ app['req_title'] }} ({{ app['applied_position'] or 'Volunteer' }})
+                                <div style="font-size: 0.78rem; color: #64748B;">Authority: <strong>{{ app['approving_authority_role'] or 'Coordinator' }}</strong> &bull; Applied: {{ (app['applied_at']|string)[:16] }}</div>
+                            </div>
+                            <span style="padding: 0.25rem 0.72rem; border-radius: 999px; font-size: 0.74rem; font-weight: 800; background: {% if app['status'] in ['Accepted', 'Selected'] %}#DCFCE7; color: #166534;{% elif app['status'] == 'Rejected' %}#FEE2E2; color: #991B1B;{% else %}#FEF3C7; color: #92400E;{% endif %}">{{ app['status'] }}</span>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <p style="color: #64748B; margin: 0;">No applications submitted yet.</p>
+                    {% endif %}
+                </div>
+            </div>
+        </main>
+    </div>
+</body>
+</html>

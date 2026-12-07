@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reports &amp; Issues - Faculty Admin</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261207_v2">
+</head>
+<body style="margin: 0; background-color: #F8FAFC; color: #1E293B; font-family: 'Plus Jakarta Sans', sans-serif;">
+    <div style="display: flex; min-height: 100vh;">
+        {% include 'components/faculty_sidebar.html' %}
+        <main style="flex: 1; min-width: 0;">
+            {% set page_breadcrumb = 'Reports & Complaints' %}
+            {% set page_title = 'Central Reports & Issues Management' %}
+            {% set page_subtitle = 'Review reports submitted by Presidents, Secretaries, and Coordinators; update resolution status and dispatch instructions.' %}
+            {% include 'components/faculty_topbar.html' %}
+
+            <div style="padding: 2rem;">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                  {% if messages %}{% for category, message in messages %}
+                    <div style="padding: 1rem 1.25rem; border-radius: 12px; margin-bottom: 1.25rem; font-weight: 600; background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE;">{{ message }}</div>
+                  {% endfor %}{% endif %}
+                {% endwith %}
+
+                {% if reports %}
+                <div style="display: flex; flex-direction: column; gap: 1rem;">
+                    {% for r in reports %}
+                    <div style="background: #FFF; border: 1px solid #E2E8F0; border-radius: 16px; padding: 1.35rem;">
+                        <div style="display: flex; justify-content: space-between; align-items: start; flex-wrap: wrap; gap: 0.75rem;">
+                            <div>
+                                <strong style="font-size: 1.05rem;">{{ r['report_code'] }} — {{ r['subject'] }}</strong>
+                                <div style="font-size: 0.8rem; color: #475569;">Reported by: <strong>{{ r['reporter_name'] }}</strong> ({{ r['reported_by_role'] }}) &bull; Club: {{ r['club_name'] or 'General' }} &bull; Category: {{ r['issue_category'] }}</div>
+                                <p style="font-size: 0.85rem; margin: 0.45rem 0;">{{ r['description'] }}</p>
+                                {% if r['resolution_history'] %}<pre style="background:#F8FAFC;padding:0.6rem;border-radius:8px;font-size:0.76rem;color:#475569;margin:0.4rem 0;">{{ r['resolution_history'] }}</pre>{% endif %}
+                            </div>
+                            <span style="padding: 0.28rem 0.75rem; border-radius: 999px; font-size: 0.75rem; font-weight: 800; background: {% if r['status']=='Resolved' %}#DCFCE7;color:#166534;{% else %}#FEF3C7;color:#92400E;{% endif %}">{{ r['status'] }}</span>
+                        </div>
+                        <form method="POST" action="{{ url_for('admin_report_update', rep_id=r['id']) }}" style="display: flex; gap: 0.6rem; flex-wrap: wrap; margin-top: 0.85rem;">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <select name="status" style="padding:0.5rem 0.75rem;border:1px solid #CBD5E1;border-radius:8px;background:#FFF;">
+                                {% for st in ['Pending', 'In Progress', 'Resolved', 'Reopened'] %}<option value="{{ st }}" {% if r['status']==st %}selected{% endif %}>{{ st }}</option>{% endfor %}
+                            </select>
+                            <input type="text" name="admin_reply" value="{{ r['admin_reply'] or '' }}" placeholder="Faculty reply..." style="flex:1;min-width:170px;padding:0.5rem 0.75rem;border:1px solid #CBD5E1;border-radius:8px;">
+                            <input type="text" name="admin_instructions" value="{{ r['admin_instructions'] or '' }}" placeholder="Instructions..." style="flex:1;min-width:170px;padding:0.5rem 0.75rem;border:1px solid #CBD5E1;border-radius:8px;">
+                            <button type="submit" style="background:#2563EB;color:#FFF;border:none;padding:0.55rem 1rem;border-radius:8px;font-weight:700;cursor:pointer;">Update Report</button>
+                        </form>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}<div style="background:#FFF;border:1px solid #E2E8F0;border-radius:16px;padding:2.5rem;text-align:center;color:#64748B;">No reports submitted yet.</div>{% endif %}
+            </div>
+        </main>
+    </div>
+</body>
+</html>

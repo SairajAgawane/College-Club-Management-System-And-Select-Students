@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Notifications - VIT Pune</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261207_v2">
+</head>
+<body style="margin: 0; background-color: #F4F7FB; color: #1E293B;">
+
+    <div class="vit-dashboard-layout">
+        <aside class="vit-sidebar">
+            <div class="vit-sidebar-brand">
+                <div class="vit-logo-badge">
+                    <i class="fa-solid fa-bell"></i>
+                </div>
+                <div class="vit-brand-text">
+                    <h2>NOTICES</h2>
+                    <p>VIT Alerts</p>
+                </div>
+            </div>
+
+            <ul class="vit-nav-menu">
+                <li class="vit-nav-item"><a href="{{ url_for('vit_dashboard') }}"><i class="fa-solid fa-gauge-high"></i><span>Dashboard</span></a></li>
+                <li class="vit-nav-item"><a href="{{ url_for('student_applications') }}"><i class="fa-solid fa-file-lines"></i><span>My Applications</span></a></li>
+                <li class="vit-nav-item"><a href="{{ url_for('view_notifications') }}" class="active"><i class="fa-solid fa-bell"></i><span>Notifications</span></a></li>
+            </ul>
+
+            <div class="vit-sidebar-footer">
+                <a href="{{ url_for('vit_dashboard') }}" class="vit-action-pill" style="width: 100%; justify-content: center;">
+                    <i class="fa-solid fa-arrow-left"></i> Main Dashboard
+                </a>
+            </div>
+        </aside>
+
+        <main class="vit-main-content">
+            <header class="vit-topbar">
+                <h2 style="font-size: 1.25rem; font-weight: 800; margin: 0; color: #FFFFFF;">
+                    System Notifications & Alerts
+                </h2>
+                <a href="{{ url_for('vit_dashboard') }}" class="vit-action-pill">
+                    <i class="fa-solid fa-home"></i> Back
+                </a>
+            </header>
+
+            <div class="vit-dashboard-body">
+                <div class="vit-section-card" style="max-width: 800px; margin: 0 auto;">
+                    <div class="vit-card-header">
+                        <h3><i class="fa-solid fa-inbox"></i> Inbox Alerts</h3>
+                    </div>
+
+                    <div style="display: flex; flex-direction: column; gap: 1rem;">
+                        {% for n in notifications %}
+                        <div style="background: #112239; border-left: 4px solid #38BDF8; padding: 1.25rem; border-radius: 8px;">
+                            <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.35rem;">
+                                <h4 style="font-size: 1rem; color: #FFF; margin: 0;">{{ n.title }}</h4>
+                                <span style="font-size: 0.75rem; color: #64748B;">{{ n.created_at[:16] }}</span>
+                            </div>
+                            <p style="font-size: 0.88rem; color: #BAE6FD; margin: 0;">{{ n.message }}</p>
+                        </div>
+                        {% else %}
+                        <div style="text-align: center; color: #94A3B8; padding: 2rem;">
+                            <i class="fa-regular fa-bell-slash" style="font-size: 2rem; margin-bottom: 0.75rem; display: block;"></i>
+                            You have no new notifications right now.
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+</body>
+</html>

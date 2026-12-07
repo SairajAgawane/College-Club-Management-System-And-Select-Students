@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Announcements &amp; Communication - Club President Console</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261207_v2">
+</head>
+<body style="margin: 0; background-color: #F8FAFC; color: #1E293B; font-family: 'Plus Jakarta Sans', sans-serif;">
+
+    <div class="vit-dashboard-layout" style="display: flex; min-height: 100vh;">
+        {% include 'components/president_sidebar.html' %}
+
+        <main class="vit-main-content" style="flex: 1; min-width: 0; overflow-y: auto;">
+            <header class="vit-topbar" style="background: #FFFFFF; border-bottom: 1px solid #E2E8F0; padding: 1.25rem 2rem; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100;">
+                <div>
+                    <h2 style="font-size: 1.35rem; font-weight: 800; margin: 0; color: #0F172A;">Club Announcements &amp; Broadcasts</h2>
+                    <span style="font-size: 0.82rem; color: #64748B;">Publish directives and notices to Members, Coordinators, Secretary, and Volunteers.</span>
+                </div>
+            </header>
+
+            <div style="padding: 2rem;">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                  {% if messages %}
+                    {% for category, message in messages %}
+                      <div style="padding: 1rem 1.25rem; border-radius: 12px; margin-bottom: 1.5rem; font-size: 0.88rem; font-weight: 600; background: #DCFCE7; color: #15803D; border: 1px solid #BBF7D0;">
+                        {{ message }}
+                      </div>
+                    {% endfor %}
+                  {% endif %}
+                {% endwith %}
+
+                <div style="display: grid; grid-template-columns: 1fr 1.2fr; gap: 1.5rem;">
+                    <!-- CREATE ANNOUNCEMENT FORM -->
+                    <div style="background: #FFFFFF; border-radius: 16px; border: 1px solid #E2E8F0; padding: 1.5rem; height: fit-content;">
+                        <h3 style="margin: 0 0 1rem 0; font-size: 1.05rem; font-weight: 800; color: #0F172A;">Create New Announcement</h3>
+                        <form method="POST" action="{{ url_for('president_announcements') }}" enctype="multipart/form-data" style="display: flex; flex-direction: column; gap: 1rem;">
+                            <div>
+                                <label style="display: block; font-size: 0.8rem; font-weight: 700; margin-bottom: 0.3rem;">Announcement Title *</label>
+                                <input type="text" name="title" required placeholder="e.g. Executive Meeting & Winter Hackathon Brief" style="width: 100%; box-sizing: border-box; padding: 0.7rem; border-radius: 10px; border: 1px solid #CBD5E1; font-family: inherit;">
+                            </div>
+                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem;">
+                                <div>
+                                    <label style="display: block; font-size: 0.8rem; font-weight: 700; margin-bottom: 0.3rem;">Category</label>
+                                    <select name="category" style="width: 100%; padding: 0.65rem; border-radius: 10px; border: 1px solid #CBD5E1;">
+                                        <option value="General">General</option>
+                                        <option value="Leadership">Leadership</option>
+                                        <option value="Recruitment">Recruitment</option>
+                                        <option value="Event">Event</option>
+                                        <option value="Urgent">Urgent</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label style="display: block; font-size: 0.8rem; font-weight: 700; margin-bottom: 0.3rem;">Target Audience</label>
+                                    <select name="target_audience" style="width: 100%; padding: 0.65rem; border-radius: 10px; border: 1px solid #CBD5E1;">
+                                        <option value="All Club Members">All Club Members</option>
+                                        <option value="Core Members">Core Members</option>
+                                        <option value="Coordinators">Coordinators</option>
+                                        <option value="Secretary">Secretary</option>
+                                        <option value="Volunteers">Volunteers</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem;">
+                                <div>
+                                    <label style="display: block; font-size: 0.8rem; font-weight: 700; margin-bottom: 0.3rem;">Priority</label>
+                                    <select name="priority" style="width: 100%; padding: 0.65rem; border-radius: 10px; border: 1px solid #CBD5E1;">
+                                        <option value="Normal">Normal</option>
+                                        <option value="High">High</option>
+                                        <option value="Urgent">Urgent</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label style="display: block; font-size: 0.8rem; font-weight: 700; margin-bottom: 0.3rem;">Publish Mode</label>
+                                    <select name="status" style="width: 100%; padding: 0.65rem; border-radius: 10px; border: 1px solid #CBD5E1;">
+                                        <option value="Published">Publish Immediately</option>
+                                        <option value="Scheduled">Schedule for Later</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem;">
+                                <div>
+                                    <label style="display: block; font-size: 0.8rem; font-weight: 700; margin-bottom: 0.3rem;">Publish Date</label>
+                                    <input type="date" name="publish_date" style="width: 100%; box-sizing: border-box; padding: 0.65rem; border-radius: 10px; border: 1px solid #CBD5E1;">
+                                </div>
+                                <div>
+                                    <label style="display: block; font-size: 0.8rem; font-weight: 700; margin-bottom: 0.3rem;">Expiry Date</label>
+                                    <input type="date" name="expiry_date" style="width: 100%; box-sizing: border-box; padding: 0.65rem; border-radius: 10px; border: 1px solid #CBD5E1;">
+                                </div>
+                            </div>
+                            <div>
+                                <label style="display: block; font-size: 0.8rem; font-weight: 700; margin-bottom: 0.3rem;">Message *</label>
+                                <textarea name="message" rows="4" required placeholder="Write clear operational or community message..." style="width: 100%; box-sizing: border-box; padding: 0.7rem; border-radius: 10px; border: 1px solid #CBD5E1; font-family: inherit;"></textarea>
+                            </div>
+                            <div>
+                                <label style="display: block; font-size: 0.8rem; font-weight: 700; margin-bottom: 0.3rem;">Attachment (Optional)</label>
+                                <input type="file" name="attachment" style="font-size: 0.8rem;">
+                            </div>
+                            <button type="submit" style="background: #1D4ED8; color: #FFF; border: none; padding: 0.75rem; border-radius: 10px; font-weight: 700; cursor: pointer;">
+                                <i class="fa-solid fa-paper-plane"></i> Broadcast Announcement
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- ANNOUNCEMENTS LIST -->
+                    <div style="display: flex; flex-direction: column; gap: 1rem;">
+                        {% for a in announcements %}
+                        <div style="background: #FFFFFF; border-radius: 16px; border: 1px solid #E2E8F0; padding: 1.35rem;">
+                            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem; margin-bottom: 0.5rem;">
+                                <div style="display: flex; gap: 0.45rem; flex-wrap: wrap;">
+                                    <span style="background: #EFF6FF; color: #1D4ED8; padding: 0.2rem 0.6rem; border-radius: 6px; font-size: 0.72rem; font-weight: 700;">{{ a.category }}</span>
+                                    <span style="background: #F5F3FF; color: #6D28D9; padding: 0.2rem 0.6rem; border-radius: 6px; font-size: 0.72rem; font-weight: 700;">{{ a.target_audience }}</span>
+                                    <span style="background: {{ '#FEE2E2' if a.priority == 'Urgent' else ('#FEF3C7' if a.priority == 'High' else '#F1F5F9') }}; color: {{ '#DC2626' if a.priority == 'Urgent' else ('#B45309' if a.priority == 'High' else '#475569') }}; padding: 0.2rem 0.6rem; border-radius: 6px; font-size: 0.72rem; font-weight: 700;">{{ a.priority }}</span>
+                                </div>
+                                <span style="background: {{ '#DCFCE7' if a.status == 'Published' else '#F1F5F9' }}; color: {{ '#15803D' if a.status == 'Published' else '#64748B' }}; padding: 0.2rem 0.6rem; border-radius: 9999px; font-size: 0.72rem; font-weight: 700;">{{ a.status }}</span>
+                            </div>
+                            <h4 style="margin: 0.35rem 0; font-size: 1.05rem; font-weight: 800; color: #0F172A;">{{ a.title }}</h4>
+                            <p style="margin: 0 0 0.75rem 0; font-size: 0.85rem; color: #475569; line-height: 1.5;">{{ a.message }}</p>
+                            {% if a.attachment_path %}
+                            <div style="margin-bottom: 0.75rem;">
+                                <a href="{{ url_for('static', filename=a.attachment_path) }}" target="_blank" style="font-size: 0.78rem; color: #1D4ED8; font-weight: 700;"><i class="fa-solid fa-paperclip"></i> {{ a.attachment_name }}</a>
+                            </div>
+                            {% endif %}
+                            <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #F1F5F9; padding-top: 0.75rem; font-size: 0.75rem; color: #64748B;">
+                                <span>Publish: {{ a.publish_date }} {% if a.expiry_date %}&bull; Exp: {{ a.expiry_date }}{% endif %}</span>
+                                <form method="POST" action="{{ url_for('president_announcement_action', ann_id=a.id) }}" style="display: flex; gap: 0.4rem;">
+                                    {% if a.status != 'Published' %}
+                                    <button type="submit" name="action" value="Published" style="background: #DCFCE7; color: #15803D; border: none; padding: 0.3rem 0.6rem; border-radius: 6px; font-weight: 700; cursor: pointer;">Publish</button>
+                                    {% endif %}
+                                    {% if a.status != 'Archived' %}
+                                    <button type="submit" name="action" value="Archived" style="background: #F1F5F9; color: #475569; border: none; padding: 0.3rem 0.6rem; border-radius: 6px; font-weight: 700; cursor: pointer;">Archive</button>
+                                    {% endif %}
+                                    <button type="submit" name="action" value="delete" onclick="return confirm('Delete this announcement?');" style="background: #FEE2E2; color: #DC2626; border: none; padding: 0.3rem 0.6rem; border-radius: 6px; font-weight: 700; cursor: pointer;">Delete</button>
+                                </form>
+                            </div>
+                        </div>
+                        {% else %}
+                        <div style="background: #FFFFFF; border-radius: 16px; border: 1px solid #E2E8F0; padding: 2.5rem; text-align: center; color: #94A3B8;">
+                            No announcements posted yet.
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+</body>
+</html>

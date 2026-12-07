@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Club Requirements - VIT Club Hub</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261207_v2">
+</head>
+<body style="margin: 0; background-color: #F8FAFC; color: #1E293B; font-family: 'Plus Jakarta Sans', sans-serif;">
+    <div class="vit-dashboard-layout">
+        {% include 'components/student_sidebar.html' %}
+
+        <main class="vit-main-content">
+            <header class="vit-topbar" style="background: #FFFFFF; border-bottom: 1px solid #E2E8F0; padding: 1.25rem 2rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+                <div>
+                    <h2 style="font-size: 1.35rem; font-weight: 800; margin: 0;">Club Requirements ({{ requirements|length }})</h2>
+                    <span style="font-size: 0.84rem; color: #64748B;">Active requirements posted by VIT clubs across Volunteer, Coordinator, Secretary, and President positions.</span>
+                </div>
+                <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; font-size: 0.78rem; font-weight: 800;">
+                    <span style="background:#EFF6FF;color:#1D4ED8;padding:0.4rem 0.75rem;border-radius:999px;">Applied: {{ app_stats['total'] }}</span>
+                    <span style="background:#DCFCE7;color:#166534;padding:0.4rem 0.75rem;border-radius:999px;">Selected: {{ app_stats['accepted'] }}</span>
+                    <span style="background:#FEF3C7;color:#92400E;padding:0.4rem 0.75rem;border-radius:999px;">Pending: {{ app_stats['pending'] }}</span>
+                    <span style="background:#FEE2E2;color:#991B1B;padding:0.4rem 0.75rem;border-radius:999px;">Rejected: {{ app_stats['rejected'] }}</span>
+                </div>
+            </header>
+
+            <div class="vit-dashboard-body" style="padding: 2rem;">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}{% for category, message in messages %}
+                        <div style="margin-bottom: 1.25rem; border-radius: 12px; padding: 0.9rem 1.2rem; font-weight: 600; background: #EFF6FF; color: #1E40AF; border: 1px solid #BFDBFE;">{{ message }}</div>
+                    {% endfor %}{% endif %}
+                {% endwith %}
+
+                <!-- Filter Bar -->
+                <form method="GET" action="{{ url_for('student_eligible_positions') }}" style="display: flex; gap: 0.75rem; margin-bottom: 1.5rem; flex-wrap: wrap;">
+                    <input type="text" name="search" value="{{ search_q or '' }}" placeholder="Search club, role title, or skill..." style="flex: 2; min-width: 220px; padding: 0.68rem 1rem; border: 1px solid #CBD5E1; border-radius: 10px;">
+                    <select name="position" style="flex: 1; min-width: 170px; padding: 0.68rem 1rem; border: 1px solid #CBD5E1; border-radius: 10px; background: #FFF;">
+                        <option value="All">All Positions</option>
+                        {% for p in ['Volunteer', 'Coordinator', 'Secretary', 'President'] %}
+                        <option value="{{ p }}" {{ 'selected' if pos_filter == p else '' }}>{{ p }}</option>
+                        {% endfor %}
+                    </select>
+                    <button type="submit" style="background: #2563EB; color: #FFF; border: none; padding: 0.68rem 1.35rem; border-radius: 10px; font-weight: 700; cursor: pointer;">Filter</button>
+                </form>
+
+                {% if requirements %}
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 1.25rem;">
+                    {% for req in requirements %}
+                    {% set rem = (req['members_required'] or req['vacancies'] or 5) - (req['accepted_count'] or 0) %}
+                    <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 18px; padding: 1.45rem; display: flex; flex-direction: column; justify-content: space-between;">
+                        <div>
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.6rem; flex-wrap: wrap; gap: 0.4rem;">
+                                <span style="background: #EFF6FF; color: #1D4ED8; padding: 0.25rem 0.68rem; border-radius: 999px; font-size: 0.74rem; font-weight: 800;">{{ req['position_type'] or 'Volunteer' }}</span>
+                                <span style="font-size: 0.76rem; font-weight: 700; color: #059669;">Remaining: {{ rem if rem > 0 else 0 }} / {{ req['members_required'] or req['vacancies'] or 5 }}</span>
+                            </div>
+                            <h3 style="margin: 0 0 0.25rem 0; font-size: 1.12rem; font-weight: 800; color: #0F172A;">{{ req['club_name'] }}</h3>
+                            <div style="font-size: 0.94rem; font-weight: 700; color: #2563EB; margin-bottom: 0.45rem;">{{ req['title'] }}</div>
+                            <div style="font-size: 0.76rem; color: #475569; margin-bottom: 0.55rem;">Posted by: <strong>{{ req['creator_name'] }}</strong> &bull; {{ req['applied_count'] }} applicants</div>
+                            <p style="font-size: 0.83rem; color: #334155; margin: 0 0 0.65rem 0;">{{ req['responsibilities'] or 'Assist club event execution, coordination & teamwork.' }}</p>
+                            <div style="font-size: 0.78rem; color: #475569; line-height: 1.6; background: #F8FAFC; padding: 0.65rem 0.8rem; border-radius: 10px;">
+                                <div><strong>Required Skills:</strong> {{ req['skills_required'] or 'Open to learners' }}</div>
+                                <div><strong>Eligibility:</strong> {{ req['eligibility'] or 'Open to VIT Students' }}</div>
+                                <div><strong>Deadline:</strong> {{ req['deadline'] or 'Open' }}</div>
+                            </div>
+                        </div>
+                        <div style="margin-top: 1rem;">
+                            {% if req['id'] in applied_pos_ids %}
+                            {% set mst = applied_pos_status.get(req['id'], 'Pending') %}
+                            <span style="display: block; text-align: center; background: {% if mst in ['Accepted', 'Selected'] %}#DCFCE7; color: #166534;{% elif mst == 'Rejected' %}#FEE2E2; color: #991B1B;{% else %}#FEF3C7; color: #92400E;{% endif %} padding: 0.65rem; border-radius: 10px; font-weight: 800;">Status: {{ mst }}</span>
+                            {% else %}
+                            <a href="{{ url_for('student_apply_requirement', position_id=req['id']) }}" style="display: block; text-align: center; background: #2563EB; color: #FFF; padding: 0.68rem; border-radius: 10px; font-weight: 700; text-decoration: none;">Apply Now &amp; Upload Resume</a>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 16px; padding: 2.5rem; text-align: center; color: #64748B;">No active Club Requirements match your filter.</div>
+                {% endif %}
+            </div>
+        </main>
+    </div>
+</body>
+</html>

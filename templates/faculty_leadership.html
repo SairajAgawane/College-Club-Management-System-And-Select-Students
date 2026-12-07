@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Leadership Management - Faculty Admin</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261207_v2">
+    <style>
+        .fa-table { width: 100%; border-collapse: separate; border-spacing: 0; }
+        .fa-table th { background: #F8FAFC; color: #475569; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; padding: 0.8rem 1rem; border-bottom: 1px solid #E2E8F0; text-align: left; }
+        .fa-table td { padding: 0.85rem 1rem; border-bottom: 1px solid #F1F5F9; font-size: 0.84rem; vertical-align: middle; }
+    </style>
+</head>
+<body style="margin: 0; background-color: #F8FAFC; color: #1E293B; font-family: 'Plus Jakarta Sans', sans-serif;">
+    <div style="display: flex; min-height: 100vh;">
+        {% include 'components/faculty_sidebar.html' %}
+        <main style="flex: 1; min-width: 0; overflow-y: auto;">
+            {% set page_breadcrumb = 'Leadership Management' %}
+            {% set page_title = 'Institution-Wide Leadership Governance' %}
+            {% set page_subtitle = 'Monitor Presidents, Secretaries, and Coordinators across every club with full historical appointment tracking.' %}
+            {% include 'components/faculty_topbar.html' %}
+
+            <div style="padding: 2rem;">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                  {% if messages %}{% for category, message in messages %}
+                    <div style="padding: 1rem 1.25rem; border-radius: 12px; margin-bottom: 1.25rem; font-weight: 600; background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE;">{{ message }}</div>
+                  {% endfor %}{% endif %}
+                {% endwith %}
+
+                {% if pending_coord_approvals %}
+                <div style="background:#FFFBEB;border:1px solid #FDE68A;border-radius:16px;padding:1.25rem;margin-bottom:1.5rem;">
+                    <h3 style="margin:0 0 0.85rem 0;font-size:1rem;font-weight:800;color:#92400E;"><i class="fa-solid fa-user-shield"></i> Pending Coordinator Role Authorizations (Secretary Selected)</h3>
+                    <div style="overflow-x:auto;">
+                        <table class="fa-table">
+                            <thead><tr><th>Club</th><th>Applicant</th><th>PRN &amp; Branch</th><th>Experience</th><th>Action (Authorized Activation)</th></tr></thead>
+                            <tbody>
+                                {% for pca in pending_coord_approvals %}
+                                <tr>
+                                    <td style="font-weight:700;">{{ pca.club_name }}</td>
+                                    <td><strong>{{ pca.applicant_name }}</strong><br><small>{{ pca.applicant_email }}</small></td>
+                                    <td>{{ pca.prn_number or '-' }} &bull; {{ pca.branch or '-' }} ({{ pca.year or '-' }})</td>
+                                    <td style="font-size:0.8rem;">{{ pca.experience or '-' }}</td>
+                                    <td>
+                                        <form method="POST" action="{{ url_for('admin_authorize_coordinator', app_id=pca.id) }}" style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                            <input type="text" name="username" placeholder="Username (auto if empty)" style="padding:0.35rem 0.6rem;border:1px solid #CBD5E1;border-radius:6px;font-size:0.78rem;width:155px;">
+                                            <input type="text" name="password" value="coord123" placeholder="Temp Password" style="padding:0.35rem 0.6rem;border:1px solid #CBD5E1;border-radius:6px;font-size:0.78rem;width:95px;">
+                                            <button type="submit" name="action" value="approve" style="background:#16A34A;color:#FFF;border:none;padding:0.4rem 0.75rem;border-radius:6px;font-size:0.76rem;font-weight:700;cursor:pointer;">Authorize &amp; Activate</button>
+                                            <button type="submit" name="action" value="reject" style="background:#DC2626;color:#FFF;border:none;padding:0.4rem 0.7rem;border-radius:6px;font-size:0.76rem;font-weight:700;cursor:pointer;">Reject</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                {% endif %}
+
+                <div style="background:#FFF;border:1px solid #E2E8F0;border-radius:16px;padding:1.25rem;margin-bottom:1.5rem;">
+                    <form method="GET" action="{{ url_for('admin_leadership') }}" style="display:flex;gap:0.75rem;flex-wrap:wrap;">
+                        <select name="club_id" style="padding:0.6rem 0.9rem;border-radius:10px;border:1px solid #CBD5E1;">
+                            <option value="all">All Clubs</option>
+                            {% for c in clubs %}<option value="{{ c.id }}" {{ 'selected' if club_filter == c.id|string else '' }}>{{ c.name }}</option>{% endfor %}
+                        </select>
+                        <select name="role" style="padding:0.6rem 0.9rem;border-radius:10px;border:1px solid #CBD5E1;">
+                            <option value="all">All Roles</option>
+                            <option value="Club President" {{ 'selected' if role_filter=='Club President' else '' }}>Club President</option>
+                            <option value="Club Secretary" {{ 'selected' if role_filter=='Club Secretary' else '' }}>Club Secretary</option>
+                            <option value="Club Coordinator" {{ 'selected' if role_filter=='Club Coordinator' else '' }}>Club Coordinator</option>
+                        </select>
+                        <select name="status" style="padding:0.6rem 0.9rem;border-radius:10px;border:1px solid #CBD5E1;">
+                            <option value="all">All Statuses</option>
+                            <option value="Active" {{ 'selected' if status_filter=='Active' else '' }}>Active</option>
+                            <option value="Replaced" {{ 'selected' if status_filter=='Replaced' else '' }}>Replaced</option>
+                            <option value="Suspended" {{ 'selected' if status_filter=='Suspended' else '' }}>Suspended</option>
+                        </select>
+                        <button type="submit" style="background:#0F172A;color:#FFF;border:none;padding:0.6rem 1.15rem;border-radius:10px;font-weight:700;cursor:pointer;">Filter</button>
+                    </form>
+                </div>
+
+                <div style="background:#FFF;border:1px solid #E2E8F0;border-radius:16px;overflow:hidden;">
+                    <div style="overflow-x:auto;">
+                        <table class="fa-table">
+                            <thead><tr><th>Club</th><th>Leader</th><th>Role</th><th>Responsibility</th><th>Appointed</th><th>Status</th><th>Governance</th></tr></thead>
+                            <tbody>
+                                {% for ap in appointments %}
+                                <tr>
+                                    <td style="font-weight:700;">{{ ap.club_name or 'Club #' + ap.club_id|string }}</td>
+                                    <td><strong>{{ ap.member_name }}</strong><br><small style="color:#64748B;">{{ ap.email }}</small></td>
+                                    <td><span style="background:#EFF6FF;color:#1D4ED8;padding:0.2rem 0.55rem;border-radius:6px;font-size:0.74rem;font-weight:700;">{{ ap.role }}</span></td>
+                                    <td style="font-size:0.8rem;">{{ ap.responsibility or ap.role }}</td>
+                                    <td style="font-size:0.78rem;color:#64748B;">{{ (ap.appointed_at|string)[:16] }}</td>
+                                    <td><span style="background:{{ '#DCFCE7' if ap.status=='Active' else '#F1F5F9' }};color:{{ '#15803D' if ap.status=='Active' else '#64748B' }};padding:0.2rem 0.6rem;border-radius:9999px;font-size:0.72rem;font-weight:700;">{{ ap.status }}</span></td>
+                                    <td>
+                                        <form method="POST" action="{{ url_for('admin_leadership_status', appt_id=ap.id) }}">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                            {% if ap.status == 'Active' %}
+                                            <button type="submit" name="status" value="Suspended" onclick="return confirm('Suspend leadership access?');" style="background:#FEE2E2;color:#DC2626;border:1px solid #FECACA;padding:0.35rem 0.65rem;border-radius:6px;font-size:0.74rem;font-weight:700;cursor:pointer;">Suspend Access</button>
+                                            {% else %}
+                                            <button type="submit" name="status" value="Active" style="background:#DCFCE7;color:#15803D;border:1px solid #BBF7D0;padding:0.35rem 0.65rem;border-radius:6px;font-size:0.74rem;font-weight:700;cursor:pointer;">Reactivate</button>
+                                            {% endif %}
+                                        </form>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+</body>
+</html>

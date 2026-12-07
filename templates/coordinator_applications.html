@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Volunteer Applications - {{ club['name'] }}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261207_v2">
+</head>
+<body>
+    <div class="vit-dashboard-layout">
+        {% include 'components/coordinator_sidebar.html' %}
+
+        <main class="vit-main-content">
+            <header class="vit-topbar" style="padding: 1.2rem 2rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+                <div>
+                    <h2 style="font-size: 1.35rem; font-weight: 800; margin: 0; color: #111827;">Volunteer Applications ({{ applications|length }})</h2>
+                    <span style="font-size: 0.84rem; color: #64748B;">Manage Volunteer applicants for <strong style="color:#2563EB;">{{ club['name'] }}</strong>, preview/download resumes, and update status.</span>
+                </div>
+                <form method="GET" action="{{ url_for('coordinator_applications') }}" style="display:flex;gap:0.5rem;align-items:center;">
+                    <select name="status" onchange="this.form.submit()" style="padding:0.55rem 0.9rem;border-radius:10px;border:1px solid #CBD5E1;background:#FFF;font-weight:600;">
+                        <option value="All" {{ 'selected' if status_filter == 'All' else '' }}>All Statuses</option>
+                        <option value="Pending" {{ 'selected' if status_filter == 'Pending' else '' }}>Pending</option>
+                        <option value="Accepted" {{ 'selected' if status_filter == 'Accepted' else '' }}>Accepted</option>
+                        <option value="Rejected" {{ 'selected' if status_filter == 'Rejected' else '' }}>Rejected</option>
+                    </select>
+                </form>
+            </header>
+
+            <div style="padding: 2rem;">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}{% for category, message in messages %}
+                        <div class="ds-card" style="margin-bottom: 1.25rem; padding: 0.95rem 1.25rem; font-weight: 700; background: #EFF6FF; border-color: #BFDBFE; color: #2563EB;">{{ message }}</div>
+                    {% endfor %}{% endif %}
+                {% endwith %}
+
+                {% if applications %}
+                <div style="display: flex; flex-direction: column; gap: 1rem;">
+                    {% for app in applications %}
+                    <div class="ds-card ds-card-hover">
+                        <div style="display: flex; justify-content: space-between; align-items: start; flex-wrap: wrap; gap: 1rem;">
+                            <div>
+                                <div style="display:flex;align-items:center;gap:0.55rem;flex-wrap:wrap;margin-bottom:0.3rem;">
+                                    <strong style="font-size: 1.08rem; color: #111827;">{{ app['student_name'] }}</strong>
+                                    <span class="ds-badge ds-badge-primary">{{ app['student_year'] }}</span>
+                                    <span class="ds-badge {{ 'ds-badge-success' if app['status'] in ['Accepted','Selected'] else ('ds-badge-danger' if app['status']=='Rejected' else 'ds-badge-warning') }}">{{ app['status'] }}</span>
+                                </div>
+                                <div style="font-size: 0.82rem; color: #64748B;">{{ app['student_code'] }} &bull; {{ app['student_dept'] }} &bull; {{ app['email'] }}</div>
+                                <div style="font-size: 0.84rem; color: #2563EB; font-weight: 700; margin-top: 0.3rem;">Club: {{ app['club_name'] }} &bull; Position: {{ app['position_title'] }} &bull; Applied: {{ (app['applied_at']|string)[:16] }}</div>
+                                <p style="margin: 0.5rem 0 0 0; font-size: 0.84rem; color: #334155;"><strong>Skills:</strong> {{ app['skills'] or '-' }}<br><strong>Motivation:</strong> {{ app['why_join_club'] or '-' }}</p>
+                            </div>
+                            <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center;">
+                                <a href="{{ url_for('coordinator_application_detail', app_id=app['id']) }}" class="ds-btn ds-btn-outline"><i class="fa-solid fa-eye"></i> View Application</a>
+                                {% if app['effective_resume_path'] %}
+                                <a href="{{ url_for('view_application_resume', app_id=app['id']) }}" target="_blank" class="ds-btn ds-btn-primary"><i class="fa-solid fa-file-pdf"></i> View Resume</a>
+                                <a href="{{ url_for('view_application_resume', app_id=app['id'], download=1) }}" class="ds-btn ds-btn-outline"><i class="fa-solid fa-download"></i></a>
+                                {% endif %}
+                                <a href="{{ url_for('internal_messages', to_student=app['student_id']) }}" class="ds-btn ds-btn-success"><i class="fa-solid fa-envelope"></i> Message</a>
+                            </div>
+                        </div>
+
+                        <form method="POST" action="{{ url_for('coordinator_application_action', app_id=app['id']) }}" style="display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; margin-top: 0.9rem; padding-top: 0.9rem; border-top: 1px solid #F1F5F9;">
+                            <input type="text" name="remarks" value="{{ app['coordinator_remarks'] or '' }}" placeholder="Feedback or notes for student..." style="flex: 1; min-width: 200px; padding: 0.55rem 0.85rem; border: 1px solid #CBD5E1; border-radius: 10px;">
+                            <button type="submit" name="action" value="Accept" class="ds-btn ds-btn-success"><i class="fa-solid fa-check"></i> Accept</button>
+                            <button type="submit" name="action" value="Pending" class="ds-btn ds-btn-warning"><i class="fa-solid fa-clock"></i> Pending</button>
+                            <button type="submit" name="action" value="Reject" class="ds-btn ds-btn-danger"><i class="fa-solid fa-xmark"></i> Reject</button>
+                        </form>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="ds-card" style="padding: 2.5rem; text-align: center; color: #64748B;">No volunteer applications match this filter for {{ club['name'] }}.</div>
+                {% endif %}
+            </div>
+        </main>
+    </div>
+</body>
+</html>

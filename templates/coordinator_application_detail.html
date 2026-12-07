@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Application Details - {{ app_rec['student_name'] }}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261207_v2">
+</head>
+<body>
+    <div class="vit-dashboard-layout">
+        {% include 'components/coordinator_sidebar.html' %}
+
+        <main class="vit-main-content">
+            <header class="vit-topbar" style="padding: 1.2rem 2rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+                <div>
+                    <h2 style="font-size: 1.35rem; font-weight: 800; margin: 0; color: #111827;">Application Details: {{ app_rec['student_name'] }}</h2>
+                    <span style="font-size: 0.84rem; color: #64748B;">{{ app_rec['club_name'] }} &bull; Position: {{ app_rec['position_title'] }} &bull; Code: {{ app_rec['application_code'] or app_rec['id'] }}</span>
+                </div>
+                <a href="{{ url_for('coordinator_applications') }}" class="ds-btn ds-btn-outline">&larr; Back to Applications</a>
+            </header>
+
+            <div style="padding: 2rem; max-width: 920px;">
+                <div class="ds-card">
+                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; padding-bottom: 1rem; border-bottom: 1px solid #E2E8F0; margin-bottom: 1.25rem;">
+                        <div>
+                            <h3 style="margin: 0; font-size: 1.2rem; font-weight: 800; color: #111827;">{{ app_rec['student_name'] }}</h3>
+                            <div style="font-size: 0.84rem; color: #64748B;">PRN: {{ app_rec['student_code'] }} &bull; {{ app_rec['student_dept'] }} &bull; {{ app_rec['student_year'] }}</div>
+                            <div style="font-size: 0.82rem; color: #2563EB; font-weight: 600;">{{ app_rec['email'] }}{% if app_rec['phone'] %} &bull; {{ app_rec['phone'] }}{% endif %}</div>
+                        </div>
+                        <span class="ds-badge {{ 'ds-badge-success' if app_rec['status'] in ['Accepted','Selected'] else ('ds-badge-danger' if app_rec['status']=='Rejected' else 'ds-badge-warning') }}">{{ app_rec['status'] }}</span>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: 1fr; gap: 1rem; margin-bottom: 1.5rem;">
+                        <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:12px;padding:1rem;">
+                            <div style="font-size:0.74rem;font-weight:800;color:#64748B;text-transform:uppercase;">Skills &amp; Experience</div>
+                            <p style="margin:0.35rem 0 0 0;color:#111827;">{{ app_rec['skills'] or 'Not specified' }}</p>
+                        </div>
+                        <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:12px;padding:1rem;">
+                            <div style="font-size:0.74rem;font-weight:800;color:#64748B;text-transform:uppercase;">Statement / Motivation</div>
+                            <p style="margin:0.35rem 0 0 0;color:#111827;">{{ app_rec['why_join_club'] or 'Not provided' }}</p>
+                        </div>
+                        {% if app_rec['additional_info'] %}
+                        <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:12px;padding:1rem;">
+                            <div style="font-size:0.74rem;font-weight:800;color:#64748B;text-transform:uppercase;">Additional Information</div>
+                            <p style="margin:0.35rem 0 0 0;color:#111827;">{{ app_rec['additional_info'] }}</p>
+                        </div>
+                        {% endif %}
+                        <div style="background:#EFF6FF;border:1px solid #BFDBFE;border-radius:12px;padding:1rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;">
+                            <div>
+                                <div style="font-size:0.74rem;font-weight:800;color:#2563EB;text-transform:uppercase;">Attached Resume</div>
+                                <div style="font-weight:700;color:#111827;">{{ app_rec['resume_filename'] or ('Resume File' if app_rec['effective_resume_path'] else 'No resume attached') }}</div>
+                            </div>
+                            {% if app_rec['effective_resume_path'] %}
+                            <div style="display:flex;gap:0.5rem;">
+                                <a href="{{ url_for('view_application_resume', app_id=app_rec['id']) }}" target="_blank" class="ds-btn ds-btn-primary"><i class="fa-solid fa-eye"></i> Preview Resume</a>
+                                <a href="{{ url_for('view_application_resume', app_id=app_rec['id'], download=1) }}" class="ds-btn ds-btn-outline"><i class="fa-solid fa-download"></i> Download</a>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <form method="POST" action="{{ url_for('coordinator_application_action', app_id=app_rec['id']) }}" style="display: flex; gap: 0.65rem; flex-wrap: wrap; align-items: center; padding-top: 1rem; border-top: 1px solid #E2E8F0;">
+                        <input type="text" name="remarks" value="{{ app_rec['coordinator_remarks'] or '' }}" placeholder="Feedback for applicant..." style="flex:1;min-width:220px;padding:0.62rem 0.9rem;border:1px solid #CBD5E1;border-radius:10px;">
+                        <button type="submit" name="action" value="Accept" class="ds-btn ds-btn-success">Accept</button>
+                        <button type="submit" name="action" value="Pending" class="ds-btn ds-btn-warning">Mark Pending</button>
+                        <button type="submit" name="action" value="Reject" class="ds-btn ds-btn-danger">Reject</button>
+                        <a href="{{ url_for('internal_messages', to_student=app_rec['student_id']) }}" class="ds-btn ds-btn-primary">Message Student</a>
+                    </form>
+                </div>
+            </div>
+        </main>
+    </div>
+</body>
+</html>

@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Recruitment &amp; Proposals Monitoring - Faculty Admin</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261207_v2">
+    <style>
+        .fa-table { width: 100%; border-collapse: separate; border-spacing: 0; }
+        .fa-table th { background: #F8FAFC; color: #475569; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; padding: 0.8rem 0.9rem; border-bottom: 1px solid #E2E8F0; text-align: left; }
+        .fa-table td { padding: 0.85rem 0.9rem; border-bottom: 1px solid #F1F5F9; font-size: 0.83rem; vertical-align: middle; }
+    </style>
+</head>
+<body style="margin: 0; background-color: #F8FAFC; color: #1E293B; font-family: 'Plus Jakarta Sans', sans-serif;">
+    <div style="display: flex; min-height: 100vh;">
+        {% include 'components/faculty_sidebar.html' %}
+        <main style="flex: 1; min-width: 0; overflow-y: auto;">
+            {% set page_breadcrumb = 'Recruitment Monitoring' %}
+            {% set page_title = 'College-Wide Recruitment & Applications Monitor' %}
+            {% set page_subtitle = 'Filter all Volunteer, Coordinator, Secretary, and President applications across clubs, positions, academic years, and dates.' %}
+            {% include 'components/faculty_topbar.html' %}
+
+            <div style="padding: 2rem;">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                  {% if messages %}{% for category, message in messages %}
+                    <div style="padding: 1rem 1.25rem; border-radius: 12px; margin-bottom: 1.25rem; font-weight: 600; background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE;">{{ message }}</div>
+                  {% endfor %}{% endif %}
+                {% endwith %}
+
+                <!-- MULTI-CRITERIA FILTERS -->
+                <div style="background:#FFF;border:1px solid #E2E8F0;border-radius:16px;padding:1.25rem;margin-bottom:1.5rem;">
+                    <form method="GET" action="{{ url_for('admin_recruitment') }}" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0.75rem;align-items:end;">
+                        <div>
+                            <label style="display:block;font-size:0.72rem;font-weight:700;margin-bottom:0.25rem;">Club</label>
+                            <select name="club_id" style="width:100%;padding:0.55rem;border-radius:8px;border:1px solid #CBD5E1;">
+                                <option value="all">All Clubs</option>
+                                {% for c in clubs %}<option value="{{ c.id }}" {{ 'selected' if club_filter==c.id|string else '' }}>{{ c.name }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div>
+                            <label style="display:block;font-size:0.72rem;font-weight:700;margin-bottom:0.25rem;">Position</label>
+                            <select name="position" style="width:100%;padding:0.55rem;border-radius:8px;border:1px solid #CBD5E1;">
+                                <option value="all">All Positions</option>
+                                {% for p in ['President', 'Secretary', 'Coordinator', 'Volunteer'] %}
+                                <option value="{{ p }}" {{ 'selected' if pos_filter==p else '' }}>{{ p }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div>
+                            <label style="display:block;font-size:0.72rem;font-weight:700;margin-bottom:0.25rem;">Status</label>
+                            <select name="status" style="width:100%;padding:0.55rem;border-radius:8px;border:1px solid #CBD5E1;">
+                                <option value="all">All Statuses</option>
+                                {% for st in ['Pending', 'Accepted', 'Selected', 'Rejected'] %}
+                                <option value="{{ st }}" {{ 'selected' if status_filter==st else '' }}>{{ st }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div>
+                            <label style="display:block;font-size:0.72rem;font-weight:700;margin-bottom:0.25rem;">Academic Year</label>
+                            <select name="year" style="width:100%;padding:0.55rem;border-radius:8px;border:1px solid #CBD5E1;">
+                                <option value="all">All Years</option>
+                                {% for yr in ['First Year', 'Second Year', 'Third Year', 'Fourth Year'] %}
+                                <option value="{{ yr }}" {{ 'selected' if year_filter==yr else '' }}>{{ yr }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div>
+                            <label style="display:block;font-size:0.72rem;font-weight:700;margin-bottom:0.25rem;">Date</label>
+                            <input type="date" name="date" value="{{ date_filter }}" style="width:100%;box-sizing:border-box;padding:0.5rem;border-radius:8px;border:1px solid #CBD5E1;">
+                        </div>
+                        <div style="display:flex;gap:0.5rem;">
+                            <button type="submit" style="flex:1;background:#0F172A;color:#FFF;border:none;padding:0.6rem;border-radius:8px;font-weight:700;cursor:pointer;">Apply Filters</button>
+                            <a href="{{ url_for('admin_recruitment') }}" style="padding:0.6rem 0.75rem;border-radius:8px;border:1px solid #CBD5E1;color:#475569;text-decoration:none;font-size:0.8rem;font-weight:600;">Reset</a>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- APPLICATIONS TABLE -->
+                <div style="background:#FFF;border:1px solid #E2E8F0;border-radius:16px;overflow:hidden;margin-bottom:1.75rem;">
+                    <div style="padding:1rem 1.35rem;border-bottom:1px solid #E2E8F0;display:flex;justify-content:space-between;align-items:center;">
+                        <h4 style="margin:0;font-weight:800;">Student Applications Across All Roles ({{ applications|length }})</h4>
+                    </div>
+                    <div style="overflow-x:auto;">
+                        <table class="fa-table">
+                            <thead>
+                                <tr>
+                                    <th>Student</th>
+                                    <th>Academic Year &amp; Dept</th>
+                                    <th>Club</th>
+                                    <th>Applied Role &amp; Position</th>
+                                    <th>Approving Authority</th>
+                                    <th>Applied Date</th>
+                                    <th>Resume</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for a in applications %}
+                                <tr>
+                                    <td><strong>{{ a.student_name }}</strong><br><small style="color:#64748B;">{{ a.roll_no }} &bull; {{ a.student_email }}</small></td>
+                                    <td>{{ a.student_year }}<br><small style="color:#64748B;">{{ a.student_dept }}</small></td>
+                                    <td style="font-weight:700;">{{ a.club_name }}</td>
+                                    <td><strong>{{ a.applied_position or 'Volunteer' }}</strong><br><small style="color:#64748B;">{{ a.position_title or '' }}</small></td>
+                                    <td>{{ a.approving_authority_role or 'Coordinator' }}</td>
+                                    <td style="font-size:0.78rem;">{{ a.applied_at }}</td>
+                                    <td>
+                                        {% if a.resume_path %}
+                                        <div style="display:flex;gap:4px;flex-wrap:wrap;">
+                                            <a href="{{ url_for('view_application_resume', app_id=a.id) }}" target="_blank" class="ds-btn ds-btn-outline" style="padding:3px 8px;font-size:0.72rem;">Preview</a>
+                                            <a href="{{ url_for('view_application_resume', app_id=a.id, download=1) }}" class="ds-btn ds-btn-primary" style="padding:3px 8px;font-size:0.72rem;">Download</a>
+                                        </div>
+                                        {% else %}<span style="color:#94A3B8;font-size:0.74rem;">None</span>{% endif %}
+                                    </td>
+                                    <td><span class="ds-badge {{ 'ds-badge-success' if a.status in ['Accepted','Selected'] else ('ds-badge-danger' if a.status=='Rejected' else 'ds-badge-warning') }}">{{ a.status }}</span></td>
+                                </tr>
+                                {% else %}
+                                <tr><td colspan="8" style="text-align:center;padding:1.5rem;color:#94A3B8;">No applications match the selected filters.</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- CLUB PROPOSALS & EVENT PROPOSALS SNAPSHOT -->
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;">
+                    <div style="background:#FFF;border:1px solid #E2E8F0;border-radius:16px;overflow:hidden;">
+                        <div style="padding:1rem 1.35rem;border-bottom:1px solid #E2E8F0;display:flex;justify-content:space-between;align-items:center;">
+                            <h4 style="margin:0;font-weight:800;">Recent Club Creation Requests</h4>
+                            <a href="{{ url_for('admin_club_requests') }}" style="color:#1D4ED8;font-size:0.78rem;font-weight:700;text-decoration:none;">Manage &rarr;</a>
+                        </div>
+                        <div style="overflow-x:auto;">
+                            <table class="fa-table">
+                                <thead><tr><th>Proposed Club</th><th>Category</th><th>Status</th></tr></thead>
+                                <tbody>
+                                    {% for cr in club_requests %}
+                                    <tr>
+                                        <td style="font-weight:700;">{{ cr.proposed_club_name }}</td>
+                                        <td>{{ cr.category }}</td>
+                                        <td>{{ cr.status }}</td>
+                                    </tr>
+                                    {% else %}
+                                    <tr><td colspan="3" style="text-align:center;color:#94A3B8;">None</td></tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div style="background:#FFF;border:1px solid #E2E8F0;border-radius:16px;overflow:hidden;">
+                        <div style="padding:1rem 1.35rem;border-bottom:1px solid #E2E8F0;display:flex;justify-content:space-between;align-items:center;">
+                            <h4 style="margin:0;font-weight:800;">Recent Event Proposals</h4>
+                            <a href="{{ url_for('admin_events') }}" style="color:#1D4ED8;font-size:0.78rem;font-weight:700;text-decoration:none;">Review Budgets &rarr;</a>
+                        </div>
+                        <div style="overflow-x:auto;">
+                            <table class="fa-table">
+                                <thead><tr><th>Event</th><th>Club</th><th>Est. Budget</th><th>Status</th></tr></thead>
+                                <tbody>
+                                    {% for er in event_requests %}
+                                    <tr>
+                                        <td style="font-weight:700;">{{ er.title }}</td>
+                                        <td>{{ er.club_name }}</td>
+                                        <td>₹{{ '%.0f'|format(er.total_estimated_cost or 0) }}</td>
+                                        <td>{{ er.faculty_status or er.status }}</td>
+                                    </tr>
+                                    {% else %}
+                                    <tr><td colspan="4" style="text-align:center;color:#94A3B8;">None</td></tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+</body>
+</html>

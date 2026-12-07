@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Club Registration &amp; Open Requirements - VIT Club Hub</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261207_v2">
+</head>
+<body style="margin: 0; background-color: #F8FAFC; color: #1E293B; font-family: 'Plus Jakarta Sans', sans-serif;">
+    <div class="vit-dashboard-layout">
+        {% include 'components/student_sidebar.html' %}
+
+        <main class="vit-main-content">
+            <header class="vit-topbar" style="background: #FFFFFF; border-bottom: 1px solid #E2E8F0; padding: 1.25rem 2rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;">
+                <div>
+                    <h2 style="font-size: 1.35rem; font-weight: 800; margin: 0; color: #0F172A;">Club Registration &amp; Recruitment Drives</h2>
+                    <span style="font-size: 0.84rem; color: #64748B;">Official volunteer &amp; member positions published by each Club Coordinator.</span>
+                </div>
+                <a href="{{ url_for('explore_clubs_page') }}" style="background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE; padding: 0.6rem 1.1rem; border-radius: 10px; font-weight: 700; font-size: 0.84rem; text-decoration: none;">
+                    <i class="fa-solid fa-compass"></i> Explore All Clubs
+                </a>
+            </header>
+
+            <div class="vit-dashboard-body" style="padding: 2rem;">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}
+                        {% for category, message in messages %}
+                        <div style="margin-bottom: 1.25rem; border-radius: 12px; padding: 0.9rem 1.2rem; font-weight: 600; background: {% if category == 'success' %}#DCFCE7; color: #166534; border: 1px solid #BBF7D0;{% elif category == 'danger' %}#FEE2E2; color: #991B1B; border: 1px solid #FECACA;{% else %}#EFF6FF; color: #1E40AF; border: 1px solid #BFDBFE;{% endif %}">
+                            {{ message }}
+                        </div>
+                        {% endfor %}
+                    {% endif %}
+                {% endwith %}
+
+                <!-- Filter Bar -->
+                <form method="GET" action="{{ url_for('volunteer_opportunities') }}" style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 16px; padding: 1.15rem; margin-bottom: 1.75rem; display: flex; flex-wrap: wrap; gap: 0.85rem; align-items: center;">
+                    <input type="text" name="search" value="{{ search }}" placeholder="Search role, club, skills..." style="flex: 1; min-width: 220px; padding: 0.65rem 0.95rem; border: 1px solid #CBD5E1; border-radius: 10px; font-family: inherit; font-size: 0.88rem;">
+                    <select name="category" style="padding: 0.65rem 0.95rem; border: 1px solid #CBD5E1; border-radius: 10px; font-family: inherit; font-size: 0.88rem; background: #FFF;">
+                        <option value="All">All Categories</option>
+                        {% for cat in categories %}
+                        <option value="{{ cat['category'] }}" {% if active_cat == cat['category'] %}selected{% endif %}>{{ cat['category'] }}</option>
+                        {% endfor %}
+                    </select>
+                    <select name="campus" style="padding: 0.65rem 0.95rem; border: 1px solid #CBD5E1; border-radius: 10px; font-family: inherit; font-size: 0.88rem; background: #FFF;">
+                        <option value="All">All Campuses</option>
+                        <option value="Bibwewadi" {% if campus_filter == 'Bibwewadi' %}selected{% endif %}>VIT Bibwewadi Campus</option>
+                        <option value="Kondhwa" {% if campus_filter == 'Kondhwa' %}selected{% endif %}>VIT Kondhwa Campus</option>
+                        <option value="Both" {% if campus_filter == 'Both' %}selected{% endif %}>Both Campuses</option>
+                    </select>
+                    <button type="submit" style="background: #2563EB; color: #FFF; border: none; padding: 0.68rem 1.3rem; border-radius: 10px; font-weight: 700; font-size: 0.88rem; cursor: pointer;">Search</button>
+                    <a href="{{ url_for('volunteer_opportunities') }}" style="color: #64748B; font-weight: 600; font-size: 0.85rem; text-decoration: none; padding: 0 0.5rem;">Reset</a>
+                </form>
+
+                {% if positions %}
+                <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 1.35rem;">
+                    {% for p in positions %}
+                    <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 18px; padding: 1.5rem; display: flex; flex-direction: column; justify-content: space-between;">
+                        <div>
+                            <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem;">
+                                <span style="background: #EFF6FF; color: #1D4ED8; font-size: 0.74rem; font-weight: 700; padding: 0.28rem 0.75rem; border-radius: 999px;">{{ p['club_name'] }}</span>
+                                <span style="background: #DCFCE7; color: #166534; font-size: 0.74rem; font-weight: 700; padding: 0.28rem 0.75rem; border-radius: 999px;">{{ p['vacancies'] }} Vacancies Left</span>
+                            </div>
+                            <h3 style="margin: 0 0 0.35rem 0; font-size: 1.12rem; font-weight: 800; color: #0F172A;">{{ p['recruitment_title'] or p['title'] }}</h3>
+                            <div style="font-size: 0.82rem; color: #2563EB; font-weight: 700; margin-bottom: 0.75rem;">Role: {{ p['title'] }} &bull; Category: {{ p['club_category'] }}</div>
+                            <p style="margin: 0 0 1rem 0; font-size: 0.85rem; color: #475569; line-height: 1.5;">{{ p['responsibilities'] or 'Work closely with club leads on upcoming events and technical tasks.' }}</p>
+
+                            <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 12px; padding: 0.85rem; font-size: 0.8rem; color: #334155; display: flex; flex-direction: column; gap: 0.4rem; margin-bottom: 1.15rem;">
+                                <div><i class="fa-solid fa-location-dot" style="color: #2563EB; width: 16px;"></i> <strong>Required Campus:</strong> {{ p['required_campus'] or 'Both Campuses' }}</div>
+                                <div><i class="fa-solid fa-user-tie" style="color: #2563EB; width: 16px;"></i> <strong>Coordinator:</strong> {{ p['coordinator_name'] or 'Club Coordinator' }}</div>
+                                <div><i class="fa-solid fa-code" style="color: #2563EB; width: 16px;"></i> <strong>Skills Needed:</strong> {{ p['skills_required'] or 'Open to all branches' }}</div>
+                                <div><i class="fa-regular fa-calendar" style="color: #2563EB; width: 16px;"></i> <strong>Window:</strong> {{ p['opening_date'] or 'Open Now' }} to {{ p['deadline'] or 'Ongoing' }}</div>
+                            </div>
+                        </div>
+
+                        {% if p['id'] in applied_pos_ids %}
+                        <a href="{{ url_for('my_applications_page') }}" style="display: block; text-align: center; background: #DCFCE7; color: #166534; padding: 0.72rem; border-radius: 10px; font-weight: 700; font-size: 0.86rem; text-decoration: none;"><i class="fa-solid fa-check-circle"></i> Already Applied — Track Status</a>
+                        {% else %}
+                        <a href="{{ url_for('student_club_register', club_id=p['club_id'], position_id=p['id']) }}" style="display: block; text-align: center; background: #2563EB; color: #FFF; padding: 0.72rem; border-radius: 10px; font-weight: 700; font-size: 0.86rem; text-decoration: none;"><i class="fa-solid fa-file-signature"></i> Open Registration Form</a>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 16px; padding: 3rem; text-align: center; color: #64748B;">
+                    <i class="fa-solid fa-bullhorn" style="font-size: 2rem; color: #94A3B8; margin-bottom: 0.75rem;"></i>
+                    <p style="margin: 0 0 1rem 0; font-weight: 600;">No open recruitment requirements match your search right now.</p>
+                    <a href="{{ url_for('explore_clubs_page') }}" style="color: #2563EB; font-weight: 700; text-decoration: none;">Browse Clubs Directly</a>
+                </div>
+                {% endif %}
+            </div>
+        </main>
+    </div>
+</body>
+</html>

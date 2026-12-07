@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Applications - VIT Club Hub</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261207_v2">
+</head>
+<body style="margin: 0; background-color: #F8FAFC; color: #1E293B; font-family: 'Plus Jakarta Sans', sans-serif;">
+    <div class="vit-dashboard-layout">
+        {% include 'components/student_sidebar.html' %}
+
+        <main class="vit-main-content">
+            <header class="vit-topbar" style="background: #FFFFFF; border-bottom: 1px solid #E2E8F0; padding: 1.25rem 2rem;">
+                <h2 style="font-size: 1.35rem; font-weight: 800; margin: 0;">My Applications</h2>
+                <span style="font-size: 0.84rem; color: #64748B;">Track your Pending, Accepted, and Rejected applications across clubs.</span>
+            </header>
+
+            <div class="vit-dashboard-body" style="padding: 2rem;">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}{% for category, message in messages %}
+                        <div style="margin-bottom: 1.25rem; border-radius: 12px; padding: 0.9rem 1.2rem; font-weight: 600; background: #EFF6FF; color: #1E40AF; border: 1px solid #BFDBFE;">{{ message }}</div>
+                    {% endfor %}{% endif %}
+                {% endwith %}
+
+                {% if applications %}
+                <div class="ds-card" style="overflow-x: auto;">
+                    <table class="ds-table">
+                        <thead>
+                            <tr>
+                                <th>Code</th>
+                                <th>Club &amp; Position</th>
+                                <th>Approving Authority</th>
+                                <th>Resume</th>
+                                <th>Applied On</th>
+                                <th>Status</th>
+                                <th>Remarks</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for a in applications %}
+                            <tr>
+                                <td style="font-weight: 800; color: #2563EB;">{{ a['application_code'] or ('APP-' ~ a['id']) }}</td>
+                                <td><strong>{{ a['club_name'] }}</strong><br><small style="color:#64748B;">{{ a['position_title'] }} ({{ a['applied_position'] or 'Volunteer' }})</small></td>
+                                <td>{{ a['approving_authority_role'] or 'Coordinator' }}</td>
+                                <td>
+                                    {% if a['resume_path'] %}
+                                    <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                                        <a href="{{ url_for('view_application_resume', app_id=a['id']) }}" target="_blank" class="ds-btn ds-btn-outline" style="padding:4px 9px;font-size:0.74rem;">Preview</a>
+                                        <a href="{{ url_for('view_application_resume', app_id=a['id'], download=1) }}" class="ds-btn ds-btn-primary" style="padding:4px 9px;font-size:0.74rem;">Download</a>
+                                    </div>
+                                    {% else %}
+                                    <span style="color:#94A3B8;font-size:0.78rem;">None</span>
+                                    {% endif %}
+                                </td>
+                                <td>{{ (a['applied_at']|string)[:16] }}</td>
+                                <td>
+                                    <span class="ds-badge {% if a['status'] in ('Accepted', 'Selected') %}ds-badge-success{% elif a['status'] == 'Rejected' %}ds-badge-danger{% else %}ds-badge-info{% endif %}">
+                                        {{ a['status'] }}
+                                    </span>
+                                </td>
+                                <td style="color: #64748B;">{{ a['coordinator_remarks'] or '-' }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 16px; padding: 2.5rem; text-align: center; color: #64748B;">
+                    <p style="margin: 0 0 1rem 0; font-weight: 600;">No applications submitted yet.</p>
+                    <a href="{{ url_for('student_eligible_positions') }}" style="background: #2563EB; color: #FFF; padding: 0.65rem 1.25rem; border-radius: 10px; font-weight: 700; text-decoration: none;">Browse Eligible Positions</a>
+                </div>
+                {% endif %}
+            </div>
+        </main>
+    </div>
+</body>
+</html>

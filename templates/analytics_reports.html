@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Analytics & Advanced Reports - VIT Pune</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261207_v2">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body style="margin: 0; background-color: #F4F7FB; color: #1E293B;">
+
+    <div class="vit-dashboard-layout">
+        <!-- SIDEBAR -->
+        <aside class="vit-sidebar">
+            <div class="vit-sidebar-brand">
+                <div class="vit-logo-badge">
+                    <i class="fa-solid fa-chart-pie"></i>
+                </div>
+                <div class="vit-brand-text">
+                    <h2>REPORTS</h2>
+                    <p>VIT Analytics</p>
+                </div>
+            </div>
+
+            <ul class="vit-nav-menu">
+                <li class="vit-nav-item"><a href="{{ url_for('vit_dashboard') }}"><i class="fa-solid fa-gauge-high"></i><span>Dashboard</span></a></li>
+                <li class="vit-nav-item"><a href="{{ url_for('analytics_dashboard') }}" class="active"><i class="fa-solid fa-chart-column"></i><span>Reports</span></a></li>
+                <li class="vit-nav-item"><a href="{{ url_for('coordinator_dashboard') }}"><i class="fa-solid fa-user-tie"></i><span>Coordinator Panel</span></a></li>
+            </ul>
+
+            <div class="vit-sidebar-footer">
+                <a href="{{ url_for('vit_dashboard') }}" class="vit-action-pill" style="width: 100%; justify-content: center;">
+                    <i class="fa-solid fa-arrow-left"></i> Main Dashboard
+                </a>
+            </div>
+        </aside>
+
+        <!-- MAIN -->
+        <main class="vit-main-content">
+            <header class="vit-topbar">
+                <div>
+                    <h2 style="font-size: 1.25rem; font-weight: 800; margin: 0; color: #FFFFFF;">
+                        VIT Executive Analytics & Recruitment Reports
+                    </h2>
+                    <span style="font-size: 0.8rem; color: #38BDF8;">
+                        Real-time database aggregated metrics &bull; CSV and PDF Export ready
+                    </span>
+                </div>
+                <button onclick="window.print()" class="vit-action-pill" style="background: #1D4ED8; color: #FFF;">
+                    <i class="fa-solid fa-file-pdf"></i> Export PDF Report
+                </button>
+            </header>
+
+            <div class="vit-dashboard-body">
+                <div class="vit-metrics-grid">
+                    <div class="vit-metric-card">
+                        <div class="vit-metric-icon blue"><i class="fa-solid fa-file-invoice"></i></div>
+                        <div class="vit-metric-info">
+                            <div class="value">{{ total_apps }}</div>
+                            <div class="label">Total Applications</div>
+                        </div>
+                    </div>
+                    <div class="vit-metric-card">
+                        <div class="vit-metric-icon emerald"><i class="fa-solid fa-user-check"></i></div>
+                        <div class="vit-metric-info">
+                            <div class="value">{{ selected_apps }}</div>
+                            <div class="label">Inducted Members</div>
+                        </div>
+                    </div>
+                    <div class="vit-metric-card">
+                        <div class="vit-metric-icon cyan"><i class="fa-solid fa-user-clock"></i></div>
+                        <div class="vit-metric-info">
+                            <div class="value">{{ shortlisted_apps }}</div>
+                            <div class="label">Shortlisted Candidates</div>
+                        </div>
+                    </div>
+                    <div class="vit-metric-card">
+                        <div class="vit-metric-icon amber"><i class="fa-solid fa-hourglass-half"></i></div>
+                        <div class="vit-metric-info">
+                            <div class="value">{{ pending_apps }}</div>
+                            <div class="label">Pending Review</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Club Breakdown Table -->
+                <div class="vit-section-card">
+                    <div class="vit-card-header">
+                        <h3><i class="fa-solid fa-table"></i> Club-wise Recruitment Statistics Report</h3>
+                    </div>
+                    <table class="vit-table">
+                        <thead>
+                            <tr>
+                                <th>Club Name</th>
+                                <th>Total Applications</th>
+                                <th>Selected Students</th>
+                                <th>Acceptance Ratio</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for c in club_breakdown %}
+                            <tr>
+                                <td style="font-weight: 700;">{{ c.name }}</td>
+                                <td>{{ c.total_applications }}</td>
+                                <td style="color: #34D399; font-weight: 700;">{{ c.selected_count }}</td>
+                                <td>
+                                    {% if c.total_applications > 0 %}
+                                        {{ "%.1f"|format((c.selected_count / c.total_applications) * 100) }}%
+                                    {% else %}
+                                        0.0%
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+</body>
+</html>

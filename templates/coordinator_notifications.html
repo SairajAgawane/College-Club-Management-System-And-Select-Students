@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Coordinator Notifications - {{ club['name'] }}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261207_v2">
+</head>
+<body>
+    <div class="vit-dashboard-layout">
+        {% include 'components/coordinator_sidebar.html' %}
+
+        <main class="vit-main-content">
+            <header class="vit-topbar" style="padding: 1.2rem 2rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+                <div>
+                    <h2 style="font-size: 1.35rem; font-weight: 800; margin: 0; color: #111827;">Notifications &amp; Directives</h2>
+                    <span style="font-size: 0.84rem; color: #64748B;">New student applications, event updates, and Secretary instructions for <strong>{{ club['name'] }}</strong>.</span>
+                </div>
+                <div style="display:flex;gap:0.55rem;">
+                    <form method="POST" action="{{ url_for('coordinator_mark_all_notifs_read') }}">
+                        <button type="submit" class="ds-btn ds-btn-primary"><i class="fa-solid fa-check-double"></i> Mark All Read</button>
+                    </form>
+                    <form method="POST" action="{{ url_for('coordinator_clear_notifs') }}" onsubmit="return confirm('Clear all notifications?');">
+                        <button type="submit" class="ds-btn ds-btn-outline"><i class="fa-solid fa-trash"></i> Clear All</button>
+                    </form>
+                </div>
+            </header>
+
+            <div style="padding: 2rem; max-width: 1020px;">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}{% for category, message in messages %}
+                        <div class="ds-card" style="margin-bottom: 1.25rem; padding: 0.95rem 1.25rem; font-weight: 700; background: #DCFCE7; border-color: #BBF7D0; color: #16A34A;">{{ message }}</div>
+                    {% endfor %}{% endif %}
+                {% endwith %}
+
+                <!-- System Notifications -->
+                <div class="ds-card" style="margin-bottom: 1.75rem;">
+                    <h3 style="margin: 0 0 1rem 0; font-size: 1.08rem; font-weight: 800; color: #111827;"><i class="fa-solid fa-bell" style="color: #F59E0B;"></i> Live Alerts ({{ notifs|length }})</h3>
+                    {% if notifs %}
+                    <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+                        {% for n in notifs %}
+                        <div style="background: {{ '#EFF6FF' if not n['is_read'] else '#F8FAFC' }}; border: 1px solid {{ '#BFDBFE' if not n['is_read'] else '#E2E8F0' }}; border-left: 4px solid {{ '#2563EB' if not n['is_read'] else '#94A3B8' }}; border-radius: 12px; padding: 0.95rem 1.15rem; display: flex; justify-content: space-between; align-items: center; gap: 1rem;">
+                            <div>
+                                <div style="display:flex;align-items:center;gap:0.5rem;">
+                                    <strong style="color:#111827;">{{ n['title'] }}</strong>
+                                    {% if not n['is_read'] %}<span class="ds-badge ds-badge-primary">Unread</span>{% endif %}
+                                </div>
+                                <div style="font-size: 0.74rem; color: #64748B; margin-top: 0.15rem;">{{ (n['created_at']|string)[:16] }}</div>
+                                <p style="margin: 0.3rem 0 0 0; font-size: 0.85rem; color: #334155;">{{ n['message'] }}</p>
+                            </div>
+                            {% if not n['is_read'] %}
+                            <form method="POST" action="{{ url_for('coordinator_mark_notif_read', notif_id=n['id']) }}">
+                                <button type="submit" class="ds-btn ds-btn-outline">Mark Read</button>
+                            </form>
+                            {% endif %}
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <p style="color: #64748B; margin: 0;">No notifications at the moment.</p>
+                    {% endif %}
+                </div>
+
+                <!-- Secretary Instructions -->
+                <div class="ds-card">
+                    <h3 style="margin: 0 0 1rem 0; font-size: 1.08rem; font-weight: 800; color: #111827;"><i class="fa-solid fa-clipboard-list" style="color: #2563EB;"></i> Instructions from Club Secretary</h3>
+                    {% if instructions_list %}
+                    <div style="display: flex; flex-direction: column; gap: 0.95rem;">
+                        {% for inst in instructions_list %}
+                        <div style="border: 1px solid #E2E8F0; border-radius: 14px; padding: 1.15rem; background: #F8FAFC;">
+                            <div style="display: flex; justify-content: space-between; align-items: start; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 0.5rem;">
+                                <div>
+                                    <strong style="font-size: 1rem; color: #111827;">{{ inst['event_name'] or club['name'] }}</strong>
+                                    <span class="ds-badge {{ 'ds-badge-danger' if inst['priority'] == 'High' else 'ds-badge-primary' }}">{{ inst['priority'] }} Priority</span>
+                                    <div style="font-size: 0.78rem; color: #64748B;">From: {{ inst['secretary_name'] }} &bull; Deadline: {{ inst['deadline'] or 'ASAP' }}</div>
+                                </div>
+                                <span class="ds-badge {{ 'ds-badge-success' if inst['status']=='Completed' else 'ds-badge-warning' }}">{{ inst['status'] }}</span>
+                            </div>
+                            <p style="margin: 0 0 0.65rem 0; font-size: 0.86rem; color: #111827;">{{ inst['instructions'] }}</p>
+                            <form method="POST" action="{{ url_for('coordinator_update_instruction_status', inst_id=inst['id']) }}" style="display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center;">
+                                <select name="status" style="padding: 0.48rem 0.8rem; border: 1px solid #CBD5E1; border-radius: 8px; background: #FFF; font-weight: 700;">
+                                    {% for st in ['Pending', 'In Progress', 'Completed'] %}
+                                    <option value="{{ st }}" {{ 'selected' if inst['status'] == st else '' }}>{{ st }}</option>
+                                    {% endfor %}
+                                </select>
+                                <input type="text" name="coordinator_note" value="{{ inst['coordinator_note'] or '' }}" placeholder="Progress update note..." style="flex: 1; min-width: 190px; padding: 0.48rem 0.8rem; border: 1px solid #CBD5E1; border-radius: 8px;">
+                                <button type="submit" class="ds-btn ds-btn-primary">Update Progress</button>
+                            </form>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <p style="color: #64748B; margin: 0;">No instructions dispatched from Secretary yet.</p>
+                    {% endif %}
+                </div>
+            </div>
+        </main>
+    </div>
+</body>
+</html>
