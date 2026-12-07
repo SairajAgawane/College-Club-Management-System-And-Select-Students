@@ -15,9 +15,14 @@
         {% include 'components/student_sidebar.html' %}
 
         <main class="vit-main-content">
-            <header class="vit-topbar" style="background: #FFFFFF; border-bottom: 1px solid #E2E8F0; padding: 1.25rem 2rem;">
-                <h2 style="font-size: 1.35rem; font-weight: 800; margin: 0;">My Applications</h2>
-                <span style="font-size: 0.84rem; color: #64748B;">Track your Pending, Accepted, and Rejected applications across clubs.</span>
+            <header class="vit-topbar" style="background: #FFFFFF; border-bottom: 1px solid #E2E8F0; padding: 1.25rem 2rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+                <div>
+                    <h2 style="font-size: 1.35rem; font-weight: 800; margin: 0;">My Applications</h2>
+                    <span style="font-size: 0.84rem; color: #64748B;">Track Pending, Shortlisted, Interview Scheduled, Selected, and Rejected applications.</span>
+                </div>
+                <a href="{{ url_for('student_interviews_page') }}" class="ds-btn ds-btn-primary">
+                    <i class="fa-solid fa-calendar-check"></i> Interview Schedule
+                </a>
             </header>
 
             <div class="vit-dashboard-body" style="padding: 2rem;">
@@ -32,38 +37,55 @@
                     <table class="ds-table">
                         <thead>
                             <tr>
-                                <th>Code</th>
-                                <th>Club &amp; Position</th>
+                                <th>Application ID</th>
+                                <th>Club Name</th>
+                                <th>Applied Position</th>
+                                <th>Applied Date</th>
                                 <th>Approving Authority</th>
-                                <th>Resume</th>
-                                <th>Applied On</th>
-                                <th>Status</th>
-                                <th>Remarks</th>
+                                <th>Application Status</th>
+                                <th>Interview Status</th>
+                                <th>Action</th>
                             </tr>
                         </thead>
                         <tbody>
                             {% for a in applications %}
                             <tr>
                                 <td style="font-weight: 800; color: #2563EB;">{{ a['application_code'] or ('APP-' ~ a['id']) }}</td>
-                                <td><strong>{{ a['club_name'] }}</strong><br><small style="color:#64748B;">{{ a['position_title'] }} ({{ a['applied_position'] or 'Volunteer' }})</small></td>
+                                <td><strong>{{ a['club_name'] }}</strong></td>
+                                <td>{{ a['position_title'] }} <small style="color:#64748B;">({{ a['applied_position'] or 'Volunteer' }})</small></td>
+                                <td>{{ (a['applied_at']|string)[:16] }}</td>
                                 <td>{{ a['approving_authority_role'] or 'Coordinator' }}</td>
                                 <td>
-                                    {% if a['resume_path'] %}
-                                    <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                                        <a href="{{ url_for('view_application_resume', app_id=a['id']) }}" target="_blank" class="ds-btn ds-btn-outline" style="padding:4px 9px;font-size:0.74rem;">Preview</a>
-                                        <a href="{{ url_for('view_application_resume', app_id=a['id'], download=1) }}" class="ds-btn ds-btn-primary" style="padding:4px 9px;font-size:0.74rem;">Download</a>
-                                    </div>
-                                    {% else %}
-                                    <span style="color:#94A3B8;font-size:0.78rem;">None</span>
+                                    <span class="ds-badge {% if a['status'] in ('Accepted', 'Shortlisted', 'Selected') %}ds-badge-success{% elif a['status'] in ('Rejected', 'Not Selected') %}ds-badge-danger{% elif a['status'] == 'Interview Scheduled' %}ds-badge-primary{% else %}ds-badge-warning{% endif %}">
+                                        {{ 'Accepted / Shortlisted' if a['status'] == 'Accepted' else a['status'] }}
+                                    </span>
+                                    {% if a['status'] == 'Selected' %}
+                                    <div style="font-size:0.72rem;color:#15803D;font-weight:800;margin-top:0.2rem;">CONGRATULATIONS – SELECTED!</div>
+                                    {% elif a['final_remarks'] or a['coordinator_remarks'] %}
+                                    <div style="font-size:0.74rem;color:#64748B;margin-top:0.2rem;">{{ a['final_remarks'] or a['coordinator_remarks'] }}</div>
                                     {% endif %}
                                 </td>
-                                <td>{{ (a['applied_at']|string)[:16] }}</td>
                                 <td>
-                                    <span class="ds-badge {% if a['status'] in ('Accepted', 'Selected') %}ds-badge-success{% elif a['status'] == 'Rejected' %}ds-badge-danger{% else %}ds-badge-info{% endif %}">
-                                        {{ a['status'] }}
-                                    </span>
+                                    {% if a['interview_date'] %}
+                                    <div style="font-size:0.8rem;font-weight:700;color:#3730A3;">{{ a['interview_status'] or 'Scheduled' }}</div>
+                                    <div style="font-size:0.75rem;color:#475569;">{{ a['interview_date'] }} {{ a['interview_start_time'] or '' }}</div>
+                                    {% if a['meeting_link'] and a['interview_status'] != 'Cancelled' %}
+                                    <a href="{{ a['meeting_link'] }}" target="_blank" rel="noopener noreferrer" class="ds-btn ds-btn-primary" style="margin-top:4px;padding:3px 8px;font-size:0.72rem;">
+                                        <i class="fa-solid fa-video"></i> JOIN INTERVIEW
+                                    </a>
+                                    {% endif %}
+                                    {% else %}
+                                    <span style="color:#94A3B8;font-size:0.78rem;">{{ a['interview_status'] or 'Pending' }}</span>
+                                    {% endif %}
                                 </td>
-                                <td style="color: #64748B;">{{ a['coordinator_remarks'] or '-' }}</td>
+                                <td>
+                                    <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                                        <a href="{{ url_for('student_application_detail', app_id=a['id']) }}" class="ds-btn ds-btn-outline" style="padding:4px 9px;font-size:0.74rem;">View Details</a>
+                                        {% if a['effective_resume_path'] or a['resume_path'] %}
+                                        <a href="{{ url_for('view_application_resume', app_id=a['id']) }}" target="_blank" class="ds-btn ds-btn-outline" style="padding:4px 9px;font-size:0.74rem;">Resume</a>
+                                        {% endif %}
+                                    </div>
+                                </td>
                             </tr>
                             {% endfor %}
                         </tbody>

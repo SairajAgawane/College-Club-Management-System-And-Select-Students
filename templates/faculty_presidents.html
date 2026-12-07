@@ -35,9 +35,19 @@
 
                 <!-- 4TH YEAR STUDENT PRESIDENT APPLICATIONS (NEW WORKFLOW) -->
                 <div style="background: #FFF; border: 1px solid #E2E8F0; border-radius: 16px; overflow: hidden; margin-bottom: 1.75rem;">
-                    <div style="padding: 1.15rem 1.35rem; border-bottom: 1px solid #E2E8F0; display: flex; justify-content: space-between; align-items: center;">
-                        <h3 style="margin:0;font-weight:800;font-size:1rem;color:#0F172A;"><i class="fa-solid fa-crown" style="color:#D97706;"></i> Fourth Year Student Applications for Club President Role</h3>
-                        <span style="background:#EFF6FF;color:#1D4ED8;padding:0.25rem 0.65rem;border-radius:9999px;font-size:0.75rem;font-weight:700;">{{ fourth_year_apps|length }} Total</span>
+                    <div style="padding: 1.15rem 1.35rem; border-bottom: 1px solid #E2E8F0; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
+                        <h3 style="margin:0;font-weight:800;font-size:1rem;color:#0F172A;"><i class="fa-solid fa-crown" style="color:#D97706;"></i> Club President Applications ({{ fourth_year_apps|length }})</h3>
+                        <form method="GET" action="{{ url_for('admin_presidents') }}" style="display:flex;gap:0.5rem;align-items:center;">
+                            <select name="status" onchange="this.form.submit()" style="padding:0.42rem 0.75rem;border:1px solid #CBD5E1;border-radius:8px;font-size:0.8rem;font-weight:600;">
+                                <option value="All" {{ 'selected' if status_filter=='All' else '' }}>All Statuses</option>
+                                <option value="Pending" {{ 'selected' if status_filter=='Pending' else '' }}>Pending</option>
+                                <option value="Accepted" {{ 'selected' if status_filter=='Accepted' else '' }}>Accepted / Shortlisted</option>
+                                <option value="Interview Scheduled" {{ 'selected' if status_filter=='Interview Scheduled' else '' }}>Interview Scheduled</option>
+                                <option value="Selected" {{ 'selected' if status_filter=='Selected' else '' }}>Selected</option>
+                                <option value="Not Selected" {{ 'selected' if status_filter=='Not Selected' else '' }}>Not Selected</option>
+                                <option value="Rejected" {{ 'selected' if status_filter=='Rejected' else '' }}>Rejected</option>
+                            </select>
+                        </form>
                     </div>
                     <div style="overflow-x: auto;">
                         <table class="fa-table">
@@ -65,26 +75,38 @@
                                         <div style="color:#475569;margin-top:0.2rem;">{{ app.why_join_club or '-' }}</div>
                                     </td>
                                     <td>
-                                        {% if app.resume_path %}
                                         <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                                            <a href="{{ url_for('authority_application_detail', app_id=app.id) }}" class="ds-btn ds-btn-outline" style="padding:4px 9px;font-size:0.74rem;">View</a>
+                                            {% if app.effective_resume_path or app.resume_path %}
                                             <a href="{{ url_for('view_application_resume', app_id=app.id) }}" target="_blank" class="ds-btn ds-btn-outline" style="padding:4px 9px;font-size:0.74rem;">Preview</a>
                                             <a href="{{ url_for('view_application_resume', app_id=app.id, download=1) }}" class="ds-btn ds-btn-primary" style="padding:4px 9px;font-size:0.74rem;">Download</a>
+                                            {% endif %}
                                         </div>
-                                        {% else %}-{% endif %}
                                     </td>
                                     <td>
-                                        <span style="background:{{ '#DCFCE7' if app.status in ['Accepted','Selected'] else ('#FEE2E2' if app.status=='Rejected' else '#FEF3C7') }};color:{{ '#15803D' if app.status in ['Accepted','Selected'] else ('#B91C1C' if app.status=='Rejected' else '#B45309') }};padding:0.22rem 0.65rem;border-radius:9999px;font-size:0.72rem;font-weight:700;">{{ app.status }}</span>
+                                        <span style="background:{{ '#DCFCE7' if app.status in ['Accepted','Shortlisted','Selected'] else ('#FEE2E2' if app.status in ['Rejected','Not Selected'] else ('#EEF2FF' if app.status=='Interview Scheduled' else '#FEF3C7')) }};color:{{ '#15803D' if app.status in ['Accepted','Shortlisted','Selected'] else ('#B91C1C' if app.status in ['Rejected','Not Selected'] else ('#3730A3' if app.status=='Interview Scheduled' else '#B45309')) }};padding:0.22rem 0.65rem;border-radius:9999px;font-size:0.72rem;font-weight:700;">{{ 'Accepted / Shortlisted' if app.status=='Accepted' else app.status }}</span>
+                                        {% if app.interview_date %}
+                                        <div style="font-size:0.72rem;color:#3730A3;margin-top:0.25rem;">{{ app.interview_date }} {{ app.interview_start_time or '' }}</div>
+                                        {% endif %}
                                     </td>
                                     <td>
-                                        {% if app.status not in ['Accepted', 'Selected', 'Rejected'] %}
                                         <form method="POST" action="{{ url_for('admin_president_application_decision', app_id=app.id) }}" style="display:flex;gap:0.35rem;flex-wrap:wrap;align-items:center;">
                                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                            <input type="text" name="remarks" placeholder="Optional remarks..." style="padding:0.35rem 0.55rem;border:1px solid #CBD5E1;border-radius:6px;font-size:0.75rem;width:140px;">
-                                            <button type="submit" name="decision" value="Accept" style="background:#059669;color:#FFF;border:none;padding:0.38rem 0.75rem;border-radius:6px;font-size:0.75rem;font-weight:700;cursor:pointer;">Accept</button>
-                                            <button type="submit" name="decision" value="Reject" style="background:#DC2626;color:#FFF;border:none;padding:0.38rem 0.7rem;border-radius:6px;font-size:0.75rem;font-weight:700;cursor:pointer;">Reject</button>
+                                            <input type="text" name="remarks" value="{{ app.coordinator_remarks or '' }}" placeholder="Remarks..." style="padding:0.35rem 0.55rem;border:1px solid #CBD5E1;border-radius:6px;font-size:0.75rem;width:130px;">
+                                            <button type="submit" name="decision" value="Accept" style="background:#059669;color:#FFF;border:none;padding:0.38rem 0.7rem;border-radius:6px;font-size:0.74rem;font-weight:700;cursor:pointer;">Shortlist</button>
+                                            <button type="submit" name="decision" value="Pending" style="background:#D97706;color:#FFF;border:none;padding:0.38rem 0.6rem;border-radius:6px;font-size:0.74rem;font-weight:700;cursor:pointer;">Pending</button>
+                                            <button type="submit" name="decision" value="Reject" style="background:#DC2626;color:#FFF;border:none;padding:0.38rem 0.65rem;border-radius:6px;font-size:0.74rem;font-weight:700;cursor:pointer;">Reject</button>
+                                            {% if app.status in ['Accepted', 'Shortlisted', 'Interview Scheduled'] %}
+                                            <a href="{{ url_for('authority_schedule_interview', app_id=app.id) }}" style="background:#4F46E5;color:#FFF;text-decoration:none;padding:0.38rem 0.65rem;border-radius:6px;font-size:0.74rem;font-weight:700;">{{ 'Reschedule' if app.status=='Interview Scheduled' else 'Schedule Interview' }}</a>
+                                            {% endif %}
                                         </form>
-                                        {% else %}
-                                        <small style="color:#64748B;">Decision recorded ({{ app.status }})</small>
+                                        {% if app.status in ['Accepted', 'Shortlisted', 'Interview Scheduled'] %}
+                                        <form method="POST" action="{{ url_for('authority_final_selection', app_id=app.id) }}" style="display:flex;gap:0.35rem;flex-wrap:wrap;align-items:center;margin-top:0.35rem;">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                            <input type="text" name="final_remarks" value="{{ app.final_remarks or '' }}" placeholder="Final remarks..." style="padding:0.32rem 0.5rem;border:1px solid #CBD5E1;border-radius:6px;font-size:0.72rem;width:110px;">
+                                            <button type="submit" name="result" value="Selected" style="background:#16A34A;color:#FFF;border:none;padding:0.34rem 0.6rem;border-radius:6px;font-size:0.72rem;font-weight:700;cursor:pointer;">Select</button>
+                                            <button type="submit" name="result" value="Not Selected" style="background:#991B1B;color:#FFF;border:none;padding:0.34rem 0.6rem;border-radius:6px;font-size:0.72rem;font-weight:700;cursor:pointer;">Not Selected</button>
+                                        </form>
                                         {% endif %}
                                     </td>
                                 </tr>

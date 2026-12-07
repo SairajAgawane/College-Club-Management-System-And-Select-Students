@@ -16,6 +16,14 @@
         <li class="vit-nav-item"><a href="{{ url_for('student_eligible_positions') }}" class="vit-nav-link {{ 'active' if active_page == 'eligible_positions' else '' }}"><i class="fa-solid fa-briefcase vit-nav-icon"></i><span>Club Requirements</span></a></li>
         <li class="vit-nav-item"><a href="{{ url_for('my_applications_page') }}" class="vit-nav-link {{ 'active' if active_page == 'applications' else '' }}"><i class="fa-solid fa-file-signature vit-nav-icon"></i><span>My Applications</span></a></li>
         <li class="vit-nav-item">
+            <a href="{{ url_for('student_interviews_page') }}" class="vit-nav-link {{ 'active' if active_page == 'interviews' else '' }}">
+                <i class="fa-solid fa-calendar-check vit-nav-icon"></i><span>Interview Schedule</span>
+                {% if upcoming_interviews_count is defined and upcoming_interviews_count > 0 %}
+                <span style="margin-left:auto;background:#4F46E5;color:#FFF;font-size:0.7rem;font-weight:800;padding:0.15rem 0.5rem;border-radius:999px;">{{ upcoming_interviews_count }}</span>
+                {% endif %}
+            </a>
+        </li>
+        <li class="vit-nav-item">
             <a href="{{ url_for('student_messages') }}" class="vit-nav-link {{ 'active' if active_page == 'messages' else '' }}">
                 <i class="fa-solid fa-envelope vit-nav-icon"></i><span>Messages</span>
                 {% if unread_msgs_count is defined and unread_msgs_count > 0 %}

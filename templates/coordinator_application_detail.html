@@ -63,13 +63,39 @@
                         </div>
                     </div>
 
+                    {% if app_rec['interview_date'] %}
+                    <div style="background:#EEF2FF;border:1px solid #C7D2FE;border-radius:12px;padding:1rem;margin-bottom:1rem;">
+                        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;">
+                            <strong style="color:#3730A3;"><i class="fa-solid fa-calendar-days"></i> Interview Schedule ({{ app_rec['interview_status'] or 'Scheduled' }})</strong>
+                            {% if app_rec['meeting_link'] %}
+                            <a href="{{ app_rec['meeting_link'] }}" target="_blank" rel="noopener noreferrer" class="ds-btn ds-btn-primary" style="padding:0.38rem 0.85rem;font-size:0.8rem;"><i class="fa-solid fa-video"></i> Open Google Meet</a>
+                            {% endif %}
+                        </div>
+                        <div style="font-size:0.85rem;color:#1E1B4B;margin-top:0.35rem;">{{ app_rec['interview_date'] }} &bull; {{ app_rec['interview_start_time'] }} - {{ app_rec['interview_end_time'] }} &bull; {{ app_rec['interview_mode'] }}</div>
+                        <div style="font-size:0.82rem;color:#312E81;">Interviewer: {{ app_rec['interviewer_name'] or '-' }}{% if app_rec['interview_venue'] %} &bull; Venue: {{ app_rec['interview_venue'] }}{% endif %}</div>
+                    </div>
+                    {% endif %}
+
                     <form method="POST" action="{{ url_for('coordinator_application_action', app_id=app_rec['id']) }}" style="display: flex; gap: 0.65rem; flex-wrap: wrap; align-items: center; padding-top: 1rem; border-top: 1px solid #E2E8F0;">
                         <input type="text" name="remarks" value="{{ app_rec['coordinator_remarks'] or '' }}" placeholder="Feedback for applicant..." style="flex:1;min-width:220px;padding:0.62rem 0.9rem;border:1px solid #CBD5E1;border-radius:10px;">
-                        <button type="submit" name="action" value="Accept" class="ds-btn ds-btn-success">Accept</button>
+                        <button type="submit" name="action" value="Accept" class="ds-btn ds-btn-success">Accept / Shortlist</button>
                         <button type="submit" name="action" value="Pending" class="ds-btn ds-btn-warning">Mark Pending</button>
                         <button type="submit" name="action" value="Reject" class="ds-btn ds-btn-danger">Reject</button>
-                        <a href="{{ url_for('internal_messages', to_student=app_rec['student_id']) }}" class="ds-btn ds-btn-primary">Message Student</a>
+                        {% if app_rec['status'] in ['Accepted', 'Shortlisted', 'Interview Scheduled'] %}
+                        <a href="{{ url_for('authority_schedule_interview', app_id=app_rec['id']) }}" class="ds-btn ds-btn-primary">{{ 'Reschedule Interview' if app_rec['status'] == 'Interview Scheduled' else 'Schedule Interview' }}</a>
+                        {% endif %}
+                        <a href="{{ url_for('internal_messages', to_student=app_rec['student_id']) }}" class="ds-btn ds-btn-outline">Message Student</a>
                     </form>
+
+                    {% if app_rec['status'] in ['Accepted', 'Shortlisted', 'Interview Scheduled'] %}
+                    <form method="POST" action="{{ url_for('authority_final_selection', app_id=app_rec['id']) }}" style="display: flex; gap: 0.65rem; flex-wrap: wrap; align-items: center; margin-top: 1rem; padding-top: 1rem; border-top: 1px dashed #CBD5E1;">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <strong style="font-size:0.84rem;color:#111827;">Final Selection:</strong>
+                        <input type="text" name="final_remarks" value="{{ app_rec['final_remarks'] or '' }}" placeholder="Final selection remarks..." style="flex:1;min-width:200px;padding:0.55rem 0.85rem;border:1px solid #CBD5E1;border-radius:10px;">
+                        <button type="submit" name="result" value="Selected" class="ds-btn ds-btn-success">Select Student</button>
+                        <button type="submit" name="result" value="Not Selected" class="ds-btn ds-btn-danger">Not Selected</button>
+                    </form>
+                    {% endif %}
                 </div>
             </div>
         </main>

@@ -7,6 +7,32 @@ CREATE TABLE IF NOT EXISTS admins (
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         , role TEXT DEFAULT 'Admin', assigned_club_id INTEGER, appointed_by INTEGER, status TEXT DEFAULT 'Active', student_id INTEGER, responsibility TEXT, recruitment_area TEXT, phone TEXT, department TEXT, academic_year TEXT, roll_no TEXT, profile_picture TEXT, appointed_at TIMESTAMP, last_login TIMESTAMP, designation TEXT, faculty_id TEXT);
 
+CREATE TABLE IF NOT EXISTS application_interviews (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            application_id INTEGER NOT NULL,
+            student_id INTEGER NOT NULL,
+            club_id INTEGER NOT NULL,
+            interviewer_id INTEGER NOT NULL,
+            interviewer_name TEXT NOT NULL,
+            interview_date TEXT NOT NULL,
+            start_time TEXT NOT NULL,
+            end_time TEXT NOT NULL,
+            interview_mode TEXT NOT NULL,
+            meeting_link TEXT,
+            venue TEXT,
+            instructions TEXT,
+            remarks TEXT,
+            status TEXT DEFAULT 'Scheduled',
+            selection_result TEXT,
+            final_remarks TEXT,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (application_id) REFERENCES volunteer_applications(id) ON DELETE CASCADE,
+            FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE,
+            FOREIGN KEY (club_id) REFERENCES clubs(id) ON DELETE CASCADE,
+            FOREIGN KEY (interviewer_id) REFERENCES admins(id) ON DELETE CASCADE
+        );
+
 CREATE TABLE IF NOT EXISTS application_status_history (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             application_id INTEGER NOT NULL,
@@ -466,7 +492,7 @@ CREATE TABLE IF NOT EXISTS system_settings (
             updated_by INTEGER
         );
 
-CREATE TABLE IF NOT EXISTS "volunteer_applications" (id INTEGER PRIMARY KEY AUTOINCREMENT, student_id INTEGER NOT NULL, club_id INTEGER NOT NULL, position_id INTEGER, coordinator_id INTEGER, assigned_approver_id INTEGER, status TEXT DEFAULT 'Submitted', cover_letter TEXT, resume_filename TEXT, resume_path TEXT, academic_year TEXT, department TEXT, skills TEXT, experience TEXT, interview_date TEXT, interview_start_time TEXT, interview_end_time TEXT, interview_venue TEXT, meeting_link TEXT, interview_instructions TEXT, interview_marks REAL, technical_marks REAL, communication_marks REAL, feedback TEXT, result_published_at TIMESTAMP, applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, technical_test_marks REAL DEFAULT 0, aptitude_marks REAL DEFAULT 0, practical_test_marks REAL DEFAULT 0, test_total_marks REAL DEFAULT 0, tech_knowledge_marks REAL DEFAULT 0, problem_solving_marks REAL DEFAULT 0, leadership_marks REAL DEFAULT 0, interview_total_marks REAL DEFAULT 0, total_score REAL DEFAULT 0, strengths TEXT, improvements TEXT, recommendation TEXT, evaluated_by INTEGER, evaluated_by_id INTEGER, evaluated_at TIMESTAMP, decision_timestamp TIMESTAMP, digital_id_number TEXT, application_code TEXT, preferred_position TEXT, why_join_club TEXT, why_interested_position TEXT, prev_similar_experience TEXT, prev_club_participation TEXT, relevant_achievements TEXT, additional_info TEXT, willing_bibwewadi TEXT DEFAULT 'Yes', willing_kondhwa TEXT DEFAULT 'No', campus_priority TEXT DEFAULT 'Bibwewadi', comfortable_travel TEXT DEFAULT 'Yes', available_days TEXT, preferred_hours TEXT, weekly_availability TEXT, regular_meetings TEXT DEFAULT 'Yes', availability_notes TEXT, viewed_by_coordinator INTEGER DEFAULT 0, viewed_at TIMESTAMP, coordinator_remarks TEXT, interview_status TEXT DEFAULT 'Pending', final_slot_id INTEGER, why_select_you TEXT, interview_mode TEXT DEFAULT 'Online', prn_number TEXT, roll_number TEXT, branch TEXT, division TEXT, applicant_photo TEXT, event_id INTEGER, final_decision TEXT, applied_position TEXT DEFAULT 'Volunteer', approving_authority_role TEXT, student_year_normalized TEXT);
+CREATE TABLE IF NOT EXISTS "volunteer_applications" (id INTEGER PRIMARY KEY AUTOINCREMENT, student_id INTEGER NOT NULL, club_id INTEGER NOT NULL, position_id INTEGER, coordinator_id INTEGER, assigned_approver_id INTEGER, status TEXT DEFAULT 'Submitted', cover_letter TEXT, resume_filename TEXT, resume_path TEXT, academic_year TEXT, department TEXT, skills TEXT, experience TEXT, interview_date TEXT, interview_start_time TEXT, interview_end_time TEXT, interview_venue TEXT, meeting_link TEXT, interview_instructions TEXT, interviewer_id INTEGER, interviewer_name TEXT, interview_remarks TEXT, interview_scheduled_at TIMESTAMP, interview_marks REAL, technical_marks REAL, communication_marks REAL, feedback TEXT, result_published_at TIMESTAMP, applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, technical_test_marks REAL DEFAULT 0, aptitude_marks REAL DEFAULT 0, practical_test_marks REAL DEFAULT 0, test_total_marks REAL DEFAULT 0, tech_knowledge_marks REAL DEFAULT 0, problem_solving_marks REAL DEFAULT 0, leadership_marks REAL DEFAULT 0, interview_total_marks REAL DEFAULT 0, total_score REAL DEFAULT 0, strengths TEXT, improvements TEXT, recommendation TEXT, evaluated_by INTEGER, evaluated_by_id INTEGER, evaluated_at TIMESTAMP, decision_timestamp TIMESTAMP, final_selection_authority_id INTEGER, final_selection_authority TEXT, selection_date TIMESTAMP, final_remarks TEXT, digital_id_number TEXT, application_code TEXT, preferred_position TEXT, why_join_club TEXT, why_interested_position TEXT, prev_similar_experience TEXT, prev_club_participation TEXT, relevant_achievements TEXT, additional_info TEXT, willing_bibwewadi TEXT DEFAULT 'Yes', willing_kondhwa TEXT DEFAULT 'No', campus_priority TEXT DEFAULT 'Bibwewadi', comfortable_travel TEXT DEFAULT 'Yes', available_days TEXT, preferred_hours TEXT, weekly_availability TEXT, regular_meetings TEXT DEFAULT 'Yes', availability_notes TEXT, viewed_by_coordinator INTEGER DEFAULT 0, viewed_at TIMESTAMP, coordinator_remarks TEXT, interview_status TEXT DEFAULT 'Pending', final_slot_id INTEGER, why_select_you TEXT, interview_mode TEXT DEFAULT 'Online', prn_number TEXT, roll_number TEXT, branch TEXT, division TEXT, applicant_photo TEXT, event_id INTEGER, final_decision TEXT, applied_position TEXT DEFAULT 'Volunteer', approving_authority_role TEXT, student_year_normalized TEXT);
 
 CREATE TABLE IF NOT EXISTS volunteer_duties (
             id INTEGER PRIMARY KEY AUTOINCREMENT,

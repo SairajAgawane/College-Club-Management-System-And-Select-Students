@@ -38,7 +38,17 @@ def ensure_db_initialized():
                 cols = {r[1] for r in check_conn.execute("PRAGMA table_info(students)").fetchall()}
                 has_prn = 'prn_number' in cols
                 va_cols = {r[1] for r in check_conn.execute("PRAGMA table_info(volunteer_applications)").fetchall()}
-                has_approver_col = 'assigned_approver_id' in va_cols and 'evaluated_by_id' in va_cols and 'decision_timestamp' in va_cols
+                has_interviews_tbl = bool(check_conn.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='application_interviews'"
+                ).fetchone())
+                has_approver_col = (
+                    'assigned_approver_id' in va_cols
+                    and 'evaluated_by_id' in va_cols
+                    and 'decision_timestamp' in va_cols
+                    and 'interviewer_id' in va_cols
+                    and 'final_selection_authority_id' in va_cols
+                    and has_interviews_tbl
+                )
         finally:
             check_conn.close()
         if not has_clubs or not has_prn:
@@ -343,14 +353,52 @@ def migrate_columns(conn):
     if 'rating' not in er_cols:
         cursor.execute("ALTER TABLE event_registrations ADD COLUMN rating INTEGER")
 
-    # Check volunteer_applications columns for strict club-wise routing & approver tracking
+    # Check volunteer_applications columns for strict club-wise routing, interviews & selection tracking
     va_cols = [c[1] for c in cursor.execute("PRAGMA table_info(volunteer_applications)").fetchall()]
-    if 'assigned_approver_id' not in va_cols:
-        cursor.execute("ALTER TABLE volunteer_applications ADD COLUMN assigned_approver_id INTEGER")
-    if 'evaluated_by_id' not in va_cols:
-        cursor.execute("ALTER TABLE volunteer_applications ADD COLUMN evaluated_by_id INTEGER")
-    if 'decision_timestamp' not in va_cols:
-        cursor.execute("ALTER TABLE volunteer_applications ADD COLUMN decision_timestamp TIMESTAMP")
+    for col_name, col_type in [
+        ('assigned_approver_id', 'INTEGER'),
+        ('evaluated_by_id', 'INTEGER'),
+        ('decision_timestamp', 'TIMESTAMP'),
+        ('interviewer_id', 'INTEGER'),
+        ('interviewer_name', 'TEXT'),
+        ('interview_remarks', 'TEXT'),
+        ('interview_scheduled_at', 'TIMESTAMP'),
+        ('final_selection_authority_id', 'INTEGER'),
+        ('final_selection_authority', 'TEXT'),
+        ('selection_date', 'TIMESTAMP'),
+        ('final_remarks', 'TEXT'),
+    ]:
+        if col_name not in va_cols:
+            cursor.execute(f"ALTER TABLE volunteer_applications ADD COLUMN {col_name} {col_type}")
+
+    # Dedicated normalized interview schedules & results table linked to application, student, club, and interviewer
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS application_interviews (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            application_id INTEGER NOT NULL,
+            student_id INTEGER NOT NULL,
+            club_id INTEGER NOT NULL,
+            interviewer_id INTEGER NOT NULL,
+            interviewer_name TEXT NOT NULL,
+            interview_date TEXT NOT NULL,
+            start_time TEXT NOT NULL,
+            end_time TEXT NOT NULL,
+            interview_mode TEXT NOT NULL,
+            meeting_link TEXT,
+            venue TEXT,
+            instructions TEXT,
+            remarks TEXT,
+            status TEXT DEFAULT 'Scheduled',
+            selection_result TEXT,
+            final_remarks TEXT,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (application_id) REFERENCES volunteer_applications(id) ON DELETE CASCADE,
+            FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE,
+            FOREIGN KEY (club_id) REFERENCES clubs(id) ON DELETE CASCADE,
+            FOREIGN KEY (interviewer_id) REFERENCES admins(id) ON DELETE CASCADE
+        )
+    ''')
 
     conn.commit()
     backfill_application_routing(conn)

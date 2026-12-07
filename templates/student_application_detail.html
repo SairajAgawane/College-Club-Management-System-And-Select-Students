@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Application Details - {{ app_rec['application_code'] or ('APP-' ~ app_rec['id']) }} - VIT Club Hub</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261207_v2">
+</head>
+<body style="margin: 0; background-color: #F8FAFC; color: #1E293B; font-family: 'Plus Jakarta Sans', sans-serif;">
+    <div class="vit-dashboard-layout">
+        {% include 'components/student_sidebar.html' %}
+
+        <main class="vit-main-content">
+            <header class="vit-topbar" style="background: #FFFFFF; border-bottom: 1px solid #E2E8F0; padding: 1.25rem 2rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+                <div>
+                    <h2 style="font-size: 1.35rem; font-weight: 800; margin: 0;">Application {{ app_rec['application_code'] or ('APP-' ~ app_rec['id']) }}</h2>
+                    <span style="font-size: 0.84rem; color: #64748B;">{{ app_rec['club_name'] }} &bull; {{ app_rec['position_title'] }} ({{ app_rec['applied_position'] or 'Volunteer' }})</span>
+                </div>
+                <a href="{{ url_for('my_applications_page') }}" class="ds-btn ds-btn-outline">&larr; Back to My Applications</a>
+            </header>
+
+            <div class="vit-dashboard-body" style="padding: 2rem; max-width: 920px;">
+                {% if app_rec['status'] == 'Selected' %}
+                <div class="ds-card" style="margin-bottom: 1.5rem; background: linear-gradient(135deg, #DCFCE7, #ECFDF5); border-color: #16A34A; color: #166534;">
+                    <h3 style="margin: 0 0 0.35rem 0; font-size: 1.15rem; font-weight: 900;"><i class="fa-solid fa-trophy"></i> CONGRATULATIONS – YOU ARE SELECTED!</h3>
+                    <p style="margin: 0; font-size: 0.9rem;">
+                        Selected by: <strong>{{ app_rec['final_selection_authority'] or app_rec['evaluated_by'] or 'Club Authority' }}</strong>
+                        {% if app_rec['selection_date'] %} on {{ (app_rec['selection_date']|string)[:16] }}{% endif %}<br>
+                        <strong>Final Remarks:</strong> {{ app_rec['final_remarks'] or app_rec['coordinator_remarks'] or 'Welcome to the team!' }}
+                    </p>
+                </div>
+                {% elif app_rec['status'] in ('Rejected', 'Not Selected') %}
+                <div class="ds-card" style="margin-bottom: 1.5rem; background: #FEF2F2; border-color: #FCA5A5; color: #991B1B;">
+                    <h3 style="margin: 0 0 0.35rem 0; font-size: 1.05rem; font-weight: 800;">Application Status: {{ app_rec['status'] }}</h3>
+                    <p style="margin: 0; font-size: 0.88rem;"><strong>Remarks:</strong> {{ app_rec['final_remarks'] or app_rec['coordinator_remarks'] or 'Not selected at this stage.' }}</p>
+                </div>
+                {% endif %}
+
+                <div class="ds-card" style="margin-bottom: 1.5rem;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; border-bottom: 1px solid #E2E8F0; padding-bottom: 1rem; margin-bottom: 1rem;">
+                        <div>
+                            <div style="font-size: 0.82rem; color: #64748B;">Approving Authority: <strong>{{ app_rec['approving_authority_role'] or 'Coordinator' }}</strong> &bull; Applied: {{ (app_rec['applied_at']|string)[:16] }}</div>
+                            <div style="font-size: 0.92rem; color: #111827; margin-top: 0.35rem;"><strong>Approval Remarks:</strong> {{ app_rec['coordinator_remarks'] or 'Pending review' }}</div>
+                        </div>
+                        <span class="ds-badge {{ 'ds-badge-success' if app_rec['status'] in ['Accepted','Selected'] else ('ds-badge-danger' if app_rec['status'] in ['Rejected','Not Selected'] else ('ds-badge-primary' if app_rec['status']=='Interview Scheduled' else 'ds-badge-warning')) }}">{{ app_rec['status'] }}</span>
+                    </div>
+
+                    {% if app_rec['interview_date'] %}
+                    <div style="background: #EEF2FF; border: 1px solid #C7D2FE; border-radius: 14px; padding: 1.25rem; margin-bottom: 1rem;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
+                            <h3 style="margin: 0; font-size: 1.05rem; font-weight: 800; color: #3730A3;"><i class="fa-solid fa-calendar-check"></i> Interview Details ({{ app_rec['interview_status'] or 'Scheduled' }})</h3>
+                            {% if app_rec['meeting_link'] and app_rec['interview_status'] != 'Cancelled' %}
+                            <a href="{{ app_rec['meeting_link'] }}" target="_blank" rel="noopener noreferrer" class="ds-btn ds-btn-primary">
+                                <i class="fa-solid fa-video"></i> JOIN INTERVIEW
+                            </a>
+                            {% endif %}
+                        </div>
+                        <div style="font-size: 0.88rem; color: #1E1B4B; margin-top: 0.65rem;">
+                            <strong>Date:</strong> {{ app_rec['interview_date'] }} &bull;
+                            <strong>Time:</strong> {{ app_rec['interview_start_time'] }} - {{ app_rec['interview_end_time'] }} &bull;
+                            <strong>Mode:</strong> {{ app_rec['interview_mode'] }}
+                        </div>
+                        <div style="font-size: 0.86rem; color: #312E81; margin-top: 0.3rem;">
+                            <strong>Interviewer:</strong> {{ app_rec['interviewer_name'] or '-' }}
+                            {% if app_rec['interview_venue'] and 'Online' not in (app_rec['interview_mode'] or '') %} &bull; <strong>Venue:</strong> {{ app_rec['interview_venue'] }}{% endif %}
+                        </div>
+                        {% if app_rec['meeting_link'] %}
+                        <div style="font-size: 0.82rem; color: #1D4ED8; margin-top: 0.3rem; word-break: break-all;"><strong>Google Meet Link:</strong> <a href="{{ app_rec['meeting_link'] }}" target="_blank" rel="noopener noreferrer">{{ app_rec['meeting_link'] }}</a></div>
+                        {% endif %}
+                        {% if app_rec['interview_instructions'] %}
+                        <div style="font-size: 0.84rem; color: #4338CA; margin-top: 0.35rem;"><strong>Instructions:</strong> {{ app_rec['interview_instructions'] }}</div>
+                        {% endif %}
+                    </div>
+                    {% endif %}
+
+                    <div style="display: grid; grid-template-columns: 1fr; gap: 0.85rem;">
+                        <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:12px;padding:1rem;">
+                            <div style="font-size:0.74rem;font-weight:800;color:#64748B;text-transform:uppercase;">Skills &amp; Experience</div>
+                            <p style="margin:0.35rem 0 0 0;">{{ app_rec['skills'] or '-' }}</p>
+                        </div>
+                        <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:12px;padding:1rem;">
+                            <div style="font-size:0.74rem;font-weight:800;color:#64748B;text-transform:uppercase;">Motivation</div>
+                            <p style="margin:0.35rem 0 0 0;">{{ app_rec['why_join_club'] or '-' }}</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+</body>
+</html>

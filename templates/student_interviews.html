@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interview Schedule - VIT Club Hub</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261207_v2">
+</head>
+<body style="margin: 0; background-color: #F8FAFC; color: #1E293B; font-family: 'Plus Jakarta Sans', sans-serif;">
+    <div class="vit-dashboard-layout">
+        {% include 'components/student_sidebar.html' %}
+
+        <main class="vit-main-content">
+            <header class="vit-topbar" style="background: #FFFFFF; border-bottom: 1px solid #E2E8F0; padding: 1.25rem 2rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+                <div>
+                    <h2 style="font-size: 1.35rem; font-weight: 800; margin: 0;">Interview Schedule</h2>
+                    <span style="font-size: 0.84rem; color: #64748B;">View all upcoming and completed interviews, Google Meet links, and campus venues.</span>
+                </div>
+                <a href="{{ url_for('my_applications_page') }}" class="ds-btn ds-btn-outline">&larr; My Applications</a>
+            </header>
+
+            <div class="vit-dashboard-body" style="padding: 2rem;">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}{% for category, message in messages %}
+                        <div style="margin-bottom: 1.25rem; border-radius: 12px; padding: 0.9rem 1.2rem; font-weight: 600; background: #EFF6FF; color: #1E40AF; border: 1px solid #BFDBFE;">{{ message }}</div>
+                    {% endfor %}{% endif %}
+                {% endwith %}
+
+                {% if interviews %}
+                <div style="display: flex; flex-direction: column; gap: 1rem;">
+                    {% for iv in interviews %}
+                    <div class="ds-card ds-card-hover" style="border-left: 5px solid {{ '#16A34A' if iv['selection_result']=='Selected' else ('#DC2626' if iv['status']=='Cancelled' or iv['selection_result']=='Not Selected' else '#4F46E5') }};">
+                        <div style="display: flex; justify-content: space-between; align-items: start; flex-wrap: wrap; gap: 1rem;">
+                            <div>
+                                <div style="display: flex; align-items: center; gap: 0.55rem; flex-wrap: wrap; margin-bottom: 0.35rem;">
+                                    <span class="ds-badge ds-badge-primary">{{ iv['application_code'] or ('APP-' ~ iv['application_id']) }}</span>
+                                    <strong style="font-size: 1.08rem; color: #111827;">{{ iv['club_name'] }}</strong>
+                                    <span class="ds-badge {{ 'ds-badge-success' if iv['selection_result']=='Selected' else ('ds-badge-danger' if iv['status']=='Cancelled' or iv['selection_result']=='Not Selected' else 'ds-badge-warning') }}">{{ iv['selection_result'] or iv['status'] }}</span>
+                                </div>
+                                <div style="font-size: 0.86rem; color: #2563EB; font-weight: 700;">
+                                    Position: {{ iv['position_title'] }} ({{ iv['applied_position'] or 'Volunteer' }})
+                                </div>
+                                <div style="font-size: 0.86rem; color: #334155; margin-top: 0.45rem;">
+                                    <i class="fa-regular fa-calendar"></i> <strong>Date:</strong> {{ iv['interview_date'] }} &nbsp;|&nbsp;
+                                    <i class="fa-regular fa-clock"></i> <strong>Time:</strong> {{ iv['start_time'] }} - {{ iv['end_time'] }} &nbsp;|&nbsp;
+                                    <strong>Mode:</strong> {{ iv['interview_mode'] }}
+                                </div>
+                                <div style="font-size: 0.84rem; color: #475569; margin-top: 0.25rem;">
+                                    <strong>Interviewer:</strong> {{ iv['interviewer_name'] }}
+                                    {% if iv['venue'] and 'Online' not in iv['interview_mode'] %}
+                                    &nbsp;|&nbsp; <strong>Campus Venue:</strong> {{ iv['venue'] }}
+                                    {% endif %}
+                                </div>
+                                {% if iv['instructions'] %}
+                                <div style="font-size: 0.83rem; color: #334155; margin-top: 0.35rem;"><strong>Instructions:</strong> {{ iv['instructions'] }}</div>
+                                {% endif %}
+                                {% if iv['final_remarks'] or iv['remarks'] %}
+                                <div style="font-size: 0.82rem; color: #64748B; margin-top: 0.25rem;"><strong>Remarks:</strong> {{ iv['final_remarks'] or iv['remarks'] }}</div>
+                                {% endif %}
+                            </div>
+
+                            <div style="display: flex; gap: 0.55rem; flex-wrap: wrap; align-items: center;">
+                                {% if iv['meeting_link'] and iv['status'] in ('Scheduled', 'Rescheduled') %}
+                                <a href="{{ iv['meeting_link'] }}" target="_blank" rel="noopener noreferrer" class="ds-btn ds-btn-primary">
+                                    <i class="fa-solid fa-video"></i> JOIN GOOGLE MEET
+                                </a>
+                                {% endif %}
+                                <a href="{{ url_for('student_application_detail', app_id=iv['application_id']) }}" class="ds-btn ds-btn-outline">
+                                    <i class="fa-solid fa-eye"></i> View Details
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="ds-card" style="padding: 2.5rem; text-align: center; color: #64748B;">
+                    <i class="fa-solid fa-calendar-xmark" style="font-size: 2.2rem; color: #94A3B8; margin-bottom: 0.75rem;"></i>
+                    <p style="margin: 0 0 1rem 0; font-weight: 700;">No interviews scheduled yet.</p>
+                    <a href="{{ url_for('my_applications_page') }}" class="ds-btn ds-btn-primary">Check My Applications</a>
+                </div>
+                {% endif %}
+            </div>
+        </main>
+    </div>
+</body>
+</html>

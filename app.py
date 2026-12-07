@@ -62,6 +62,17 @@ def verify_csrf_token():
 # Context processor to inject user state into every template
 @app.context_processor
 def inject_user_context():
+    upcoming_interviews_count = 0
+    if 'student_id' in session:
+        try:
+            conn = get_db_connection()
+            upcoming_interviews_count = conn.execute(
+                "SELECT COUNT(*) as cnt FROM volunteer_applications WHERE student_id = ? AND status = 'Interview Scheduled'",
+                (session['student_id'],)
+            ).fetchone()['cnt']
+            conn.close()
+        except Exception:
+            upcoming_interviews_count = 0
     return {
         'student_logged_in': 'student_id' in session,
         'student_name': session.get('student_name'),
@@ -69,6 +80,7 @@ def inject_user_context():
         'student_email': session.get('student_email'),
         'admin_logged_in': 'admin_id' in session,
         'admin_name': session.get('admin_name'),
+        'upcoming_interviews_count': upcoming_interviews_count,
         'csrf_token': generate_csrf_token
     }
 
@@ -1805,8 +1817,8 @@ def secretary_applications():
     if status_filter and status_filter != 'All':
         if status_filter == 'Pending':
             query += " AND va.status IN ('Pending', 'Submitted', 'Under Review')"
-        elif status_filter == 'Accepted':
-            query += " AND va.status IN ('Accepted', 'Selected')"
+        elif status_filter in ('Accepted', 'Shortlisted'):
+            query += " AND va.status IN ('Accepted', 'Shortlisted')"
         else:
             query += " AND va.status = ?"
             params.append(status_filter)
@@ -1854,36 +1866,50 @@ def secretary_application_decision(app_id):
         flash("Security Rule: You cannot approve or reject your own application.", "danger")
         return redirect(url_for('secretary_applications')), 403
     if decision == 'Accept':
-        new_adm_id, uname = promote_student_to_role(conn, student, app_rec['club_id'], 'Club Coordinator', admin)
+        shortlist_note = remarks or 'Shortlisted for interview by Club Secretary'
         conn.execute("""
             UPDATE volunteer_applications
-            SET status = 'Accepted', final_decision = 'Accepted', coordinator_remarks = ?,
+            SET status = 'Accepted', final_decision = 'Shortlisted', coordinator_remarks = ?,
                 evaluated_by = ?, evaluated_by_id = ?, assigned_approver_id = COALESCE(assigned_approver_id, ?),
-                evaluated_at = CURRENT_TIMESTAMP, decision_timestamp = CURRENT_TIMESTAMP, result_published_at = CURRENT_TIMESTAMP
+                evaluated_at = CURRENT_TIMESTAMP, decision_timestamp = CURRENT_TIMESTAMP
             WHERE id = ?
-        """, (remarks or 'Selected as Club Coordinator', admin['full_name'], admin['id'], admin['id'], app_id))
-        if app_rec['position_id']:
-            conn.execute("UPDATE volunteer_positions SET vacancies = CASE WHEN vacancies > 0 THEN vacancies - 1 ELSE 0 END WHERE id = ?", (app_rec['position_id'],))
-        log_app_history(conn, app_id, 'Accepted', remarks or f"Promoted to Club Coordinator ({uname})", 'Club Secretary', admin['id'])
+        """, (shortlist_note, admin['full_name'], admin['id'], admin['id'], app_id))
+        log_app_history(conn, app_id, 'Accepted', shortlist_note, 'Club Secretary', admin['id'])
         conn.execute("""
             INSERT INTO notifications (student_id, club_id, title, message, type, link)
-            VALUES (?, ?, 'Coordinator Application Accepted!', ?, 'success', '/my-applications')
+            VALUES (?, ?, 'Application Shortlisted!', ?, 'success', '/my-applications')
         """, (student['id'], app_rec['club_id'],
-              f"Congratulations! Your Coordinator application for {app_rec['club_name']} was ACCEPTED by Secretary. Login as Club Coordinator with username '{uname}' or '{student['email']}'."))
-        flash(f"Accepted {student['name']} as Club Coordinator for {app_rec['club_name']}!", "success")
+              f"Congratulations! Your Coordinator application ({app_rec['application_code'] or app_id}) for {app_rec['club_name']} has been shortlisted for the next stage. {shortlist_note}"))
+        flash(f"Shortlisted {student['name']} for Coordinator in {app_rec['club_name']}! You can now schedule their interview.", "success")
+    elif decision == 'Pending':
+        pend_note = remarks or 'Marked Pending Review'
+        conn.execute("""
+            UPDATE volunteer_applications
+            SET status = 'Pending', final_decision = 'Pending', coordinator_remarks = ?,
+                evaluated_by = ?, evaluated_by_id = ?, assigned_approver_id = COALESCE(assigned_approver_id, ?),
+                evaluated_at = CURRENT_TIMESTAMP, decision_timestamp = CURRENT_TIMESTAMP
+            WHERE id = ?
+        """, (pend_note, admin['full_name'], admin['id'], admin['id'], app_id))
+        log_app_history(conn, app_id, 'Pending', pend_note, 'Club Secretary', admin['id'])
+        conn.execute("""
+            INSERT INTO notifications (student_id, club_id, title, message, type, link)
+            VALUES (?, ?, 'Application Status: Pending', ?, 'info', '/my-applications')
+        """, (student['id'], app_rec['club_id'], f"Your Coordinator application for {app_rec['club_name']} is Pending review. {pend_note}"))
+        flash("Coordinator application marked Pending.", "info")
     elif decision == 'Reject':
+        rej_note = remarks or 'Not selected'
         conn.execute("""
             UPDATE volunteer_applications
             SET status = 'Rejected', final_decision = 'Rejected', coordinator_remarks = ?,
                 evaluated_by = ?, evaluated_by_id = ?, assigned_approver_id = COALESCE(assigned_approver_id, ?),
                 evaluated_at = CURRENT_TIMESTAMP, decision_timestamp = CURRENT_TIMESTAMP, result_published_at = CURRENT_TIMESTAMP
             WHERE id = ?
-        """, (remarks or 'Not selected', admin['full_name'], admin['id'], admin['id'], app_id))
-        log_app_history(conn, app_id, 'Rejected', remarks or 'Rejected by Secretary', 'Club Secretary', admin['id'])
+        """, (rej_note, admin['full_name'], admin['id'], admin['id'], app_id))
+        log_app_history(conn, app_id, 'Rejected', rej_note, 'Club Secretary', admin['id'])
         conn.execute("""
             INSERT INTO notifications (student_id, club_id, title, message, type, link)
             VALUES (?, ?, 'Coordinator Application Update', ?, 'warning', '/my-applications')
-        """, (student['id'], app_rec['club_id'], f"Your Coordinator application for {app_rec['club_name']} was rejected. {remarks}"))
+        """, (student['id'], app_rec['club_id'], f"Your Coordinator application for {app_rec['club_name']} has been rejected. Remarks: {rej_note}"))
         flash("Coordinator application rejected.", "info")
 
     conn.commit()
@@ -2772,21 +2798,35 @@ def admin_presidents():
         params.extend([w, w, w, w])
     query += " ORDER BY s.name ASC"
     candidates = conn.execute(query, params).fetchall()
-    fourth_year_apps = conn.execute("""
+    status_filter = request.args.get('status', 'All').strip()
+    fq = """
         SELECT va.*, s.name as student_name, s.roll_no, s.email as student_email, s.department as student_dept,
-               s.year as student_year, s.profile_picture as student_photo, c.name as club_name
+               s.year as student_year, s.profile_picture as student_photo,
+               COALESCE(NULLIF(va.resume_path, ''), s.resume_url) as effective_resume_path,
+               c.name as club_name
         FROM volunteer_applications va
         JOIN students s ON va.student_id = s.id
         JOIN clubs c ON va.club_id = c.id
-        WHERE COALESCE(va.applied_position, 'Volunteer') = 'President'
-        ORDER BY va.applied_at DESC
-    """).fetchall()
+        WHERE COALESCE(NULLIF(TRIM(va.applied_position), ''), 'Volunteer') = 'President'
+    """
+    fparams = []
+    if status_filter and status_filter != 'All':
+        if status_filter == 'Pending':
+            fq += " AND va.status IN ('Pending', 'Submitted', 'Under Review')"
+        elif status_filter in ('Accepted', 'Shortlisted'):
+            fq += " AND va.status IN ('Accepted', 'Shortlisted')"
+        else:
+            fq += " AND va.status = ?"
+            fparams.append(status_filter)
+    fq += " ORDER BY va.applied_at DESC"
+    fourth_year_apps = conn.execute(fq, fparams).fetchall()
     conn.close()
 
     return render_template('faculty_presidents.html',
                            admin=admin, unread_notif_count=unread_notif_count, active_page='presidents',
                            clubs=clubs, presidents=presidents, president_apps=president_apps,
-                           candidates=candidates, fourth_year_apps=fourth_year_apps, search_q=search_q)
+                           candidates=candidates, fourth_year_apps=fourth_year_apps,
+                           search_q=search_q, status_filter=status_filter)
 
 
 @app.route('/faculty-admin/appoint-president', methods=['POST'])
@@ -3764,35 +3804,46 @@ def admin_president_application_decision(app_id):
         flash("Security Rule: You cannot approve or reject your own application.", "danger")
         return redirect(url_for('admin_presidents')), 403
     if decision == 'Accept':
-        # Deactivate existing active President of this club if any
-        for pp in conn.execute("SELECT id FROM admins WHERE assigned_club_id = ? AND role IN ('Club President', 'President') AND status = 'Active'", (app_rec['club_id'],)).fetchall():
-            conn.execute("UPDATE admins SET status = 'Inactive' WHERE id = ?", (pp['id'],))
-        new_adm_id, uname = promote_student_to_role(conn, student, app_rec['club_id'], 'Club President', admin)
+        shortlist_note = remarks or 'Shortlisted for President interview by Faculty Admin'
         conn.execute("""
             UPDATE volunteer_applications
-            SET status = 'Accepted', final_decision = 'Accepted', coordinator_remarks = ?,
+            SET status = 'Accepted', final_decision = 'Shortlisted', coordinator_remarks = ?,
                 evaluated_by = ?, evaluated_by_id = ?, assigned_approver_id = COALESCE(assigned_approver_id, ?),
-                evaluated_at = CURRENT_TIMESTAMP, decision_timestamp = CURRENT_TIMESTAMP, result_published_at = CURRENT_TIMESTAMP
+                evaluated_at = CURRENT_TIMESTAMP, decision_timestamp = CURRENT_TIMESTAMP
             WHERE id = ?
-        """, (remarks or 'Appointed as Club President by Faculty Admin', admin['full_name'], admin['id'], admin['id'], app_id))
-        log_app_history(conn, app_id, 'Accepted', f"Appointed Club President ({uname})", 'Faculty Admin', admin['id'])
+        """, (shortlist_note, admin['full_name'], admin['id'], admin['id'], app_id))
+        log_app_history(conn, app_id, 'Accepted', shortlist_note, 'Faculty Admin', admin['id'])
         conn.execute("""
             INSERT INTO notifications (student_id, club_id, title, message, type, link)
-            VALUES (?, ?, 'Appointed as Club President!', ?, 'success', '/unified-login')
+            VALUES (?, ?, 'President Application Shortlisted!', ?, 'success', '/my-applications')
         """, (student['id'], app_rec['club_id'],
-              f"Congratulations! Faculty Admin approved you as President of {app_rec['club_name']}. Login as Club President with '{uname}' or '{student['email']}'."))
-        flash(f"Accepted {student['name']} as President of {app_rec['club_name']}!", "success")
+              f"Congratulations! Your President application ({app_rec['application_code'] or app_id}) for {app_rec['club_name']} has been shortlisted for the next stage. {shortlist_note}"))
+        flash(f"Shortlisted {student['name']} for Club President of {app_rec['club_name']}! You can now schedule their interview.", "success")
+    elif decision == 'Pending':
+        pend_note = remarks or 'Marked Pending Review'
+        conn.execute("""
+            UPDATE volunteer_applications
+            SET status = 'Pending', final_decision = 'Pending', coordinator_remarks = ?,
+                evaluated_by = ?, evaluated_by_id = ?, assigned_approver_id = COALESCE(assigned_approver_id, ?),
+                evaluated_at = CURRENT_TIMESTAMP, decision_timestamp = CURRENT_TIMESTAMP
+            WHERE id = ?
+        """, (pend_note, admin['full_name'], admin['id'], admin['id'], app_id))
+        log_app_history(conn, app_id, 'Pending', pend_note, 'Faculty Admin', admin['id'])
+        conn.execute("INSERT INTO notifications (student_id, club_id, title, message, type, link) VALUES (?, ?, 'President Application Status: Pending', ?, 'info', '/my-applications')",
+                     (student['id'], app_rec['club_id'], f"Your President application for {app_rec['club_name']} is Pending review. {pend_note}"))
+        flash("President application marked Pending.", "info")
     else:
+        rej_note = remarks or 'Not selected'
         conn.execute("""
             UPDATE volunteer_applications
             SET status = 'Rejected', final_decision = 'Rejected', coordinator_remarks = ?,
                 evaluated_by = ?, evaluated_by_id = ?, assigned_approver_id = COALESCE(assigned_approver_id, ?),
                 evaluated_at = CURRENT_TIMESTAMP, decision_timestamp = CURRENT_TIMESTAMP, result_published_at = CURRENT_TIMESTAMP
             WHERE id = ?
-        """, (remarks or 'Not selected', admin['full_name'], admin['id'], admin['id'], app_id))
-        log_app_history(conn, app_id, 'Rejected', remarks or 'Rejected by Faculty Admin', 'Faculty Admin', admin['id'])
+        """, (rej_note, admin['full_name'], admin['id'], admin['id'], app_id))
+        log_app_history(conn, app_id, 'Rejected', rej_note, 'Faculty Admin', admin['id'])
         conn.execute("INSERT INTO notifications (student_id, club_id, title, message, type, link) VALUES (?, ?, 'President Application Update', ?, 'warning', '/my-applications')",
-                     (student['id'], app_rec['club_id'], f"Your President application for {app_rec['club_name']} was rejected. {remarks}"))
+                     (student['id'], app_rec['club_id'], f"Your President application for {app_rec['club_name']} has been rejected. Remarks: {rej_note}"))
         flash("President application rejected.", "info")
 
     log_faculty_audit(conn, admin, f"President Application {decision}", f"{student['name']} for {app_rec['club_name']}", related_club_id=app_rec['club_id'])
@@ -4436,8 +4487,9 @@ def president_secretary_applications():
     admin, club, unread_notif_count = get_current_president()
     if not admin or not club:
         return redirect(url_for('unified_login'))
+    status_filter = request.args.get('status', 'All').strip()
     conn = get_db_connection()
-    applications = conn.execute("""
+    q = """
         SELECT va.*, s.name as student_name, s.roll_no as student_code, s.email as student_email,
                s.department as student_dept, s.year as student_year, s.profile_picture as student_photo,
                COALESCE(NULLIF(va.resume_path, ''), s.resume_url) as effective_resume_path,
@@ -4449,12 +4501,22 @@ def president_secretary_applications():
           AND COALESCE(NULLIF(TRIM(va.applied_position), ''), 'Volunteer') = 'Secretary'
           AND COALESCE(NULLIF(TRIM(va.approving_authority_role), ''), 'President') = 'President'
           AND (va.assigned_approver_id = ? OR va.assigned_approver_id IS NULL)
-        ORDER BY va.applied_at DESC
-    """, (club['id'], admin['id'])).fetchall()
+    """
+    params = [club['id'], admin['id']]
+    if status_filter and status_filter != 'All':
+        if status_filter == 'Pending':
+            q += " AND va.status IN ('Pending', 'Submitted', 'Under Review')"
+        elif status_filter in ('Accepted', 'Shortlisted'):
+            q += " AND va.status IN ('Accepted', 'Shortlisted')"
+        else:
+            q += " AND va.status = ?"
+            params.append(status_filter)
+    q += " ORDER BY va.applied_at DESC"
+    applications = conn.execute(q, params).fetchall()
     conn.close()
     return render_template('president_secretary_applications.html',
                            admin=admin, club=club, unread_notif_count=unread_notif_count,
-                           active_page='secretary_apps', applications=applications)
+                           active_page='secretary_apps', applications=applications, status_filter=status_filter)
 
 
 @app.route('/president/secretary-applications/<int:app_id>/decision', methods=['POST'])
@@ -4478,32 +4540,43 @@ def president_secretary_decision(app_id):
         flash("Security Rule: You cannot approve or reject your own application.", "danger")
         return redirect(url_for('president_secretary_applications')), 403
     if decision == 'Accept':
-        new_adm_id, uname = promote_student_to_role(conn, student, club['id'], 'Club Secretary', admin)
+        shortlist_note = remarks or 'Shortlisted for interview by Club President'
         conn.execute("""
             UPDATE volunteer_applications
-            SET status = 'Accepted', final_decision = 'Accepted', coordinator_remarks = ?,
+            SET status = 'Accepted', final_decision = 'Shortlisted', coordinator_remarks = ?,
                 evaluated_by = ?, evaluated_by_id = ?, assigned_approver_id = COALESCE(assigned_approver_id, ?),
-                evaluated_at = CURRENT_TIMESTAMP, decision_timestamp = CURRENT_TIMESTAMP, result_published_at = CURRENT_TIMESTAMP
+                evaluated_at = CURRENT_TIMESTAMP, decision_timestamp = CURRENT_TIMESTAMP
             WHERE id = ?
-        """, (remarks or 'Selected as Club Secretary', admin['full_name'], admin['id'], admin['id'], app_id))
-        if app_rec['position_id']:
-            conn.execute("UPDATE volunteer_positions SET vacancies = CASE WHEN vacancies > 0 THEN vacancies - 1 ELSE 0 END WHERE id = ?", (app_rec['position_id'],))
-        log_app_history(conn, app_id, 'Accepted', f"Selected as Club Secretary ({uname})", 'Club President', admin['id'])
+        """, (shortlist_note, admin['full_name'], admin['id'], admin['id'], app_id))
+        log_app_history(conn, app_id, 'Accepted', shortlist_note, 'Club President', admin['id'])
         conn.execute("""
             INSERT INTO notifications (student_id, club_id, title, message, type, link)
-            VALUES (?, ?, 'Secretary Application Accepted!', ?, 'success', '/my-applications')
-        """, (student['id'], club['id'], f"Congratulations! You are ACCEPTED as Secretary of {club['name']}. Login as Club Secretary using '{uname}' or '{student['email']}'."))
-        flash(f"Accepted {student['name']} as Club Secretary!", "success")
+            VALUES (?, ?, 'Secretary Application Shortlisted!', ?, 'success', '/my-applications')
+        """, (student['id'], club['id'], f"Congratulations! Your Secretary application ({app_rec['application_code'] or app_id}) for {club['name']} has been shortlisted for the next stage. {shortlist_note}"))
+        flash(f"Shortlisted {student['name']} for Club Secretary! You can now schedule their interview.", "success")
+    elif decision == 'Pending':
+        pend_note = remarks or 'Marked Pending Review'
+        conn.execute("""
+            UPDATE volunteer_applications SET status = 'Pending', final_decision = 'Pending', coordinator_remarks = ?,
+                evaluated_by = ?, evaluated_by_id = ?, assigned_approver_id = COALESCE(assigned_approver_id, ?),
+                evaluated_at = CURRENT_TIMESTAMP, decision_timestamp = CURRENT_TIMESTAMP
+            WHERE id = ?
+        """, (pend_note, admin['full_name'], admin['id'], admin['id'], app_id))
+        log_app_history(conn, app_id, 'Pending', pend_note, 'Club President', admin['id'])
+        conn.execute("INSERT INTO notifications (student_id, club_id, title, message, type, link) VALUES (?, ?, 'Secretary Application Status: Pending', ?, 'info', '/my-applications')",
+                     (student['id'], club['id'], f"Your Secretary application for {club['name']} is Pending review. {pend_note}"))
+        flash("Secretary application marked Pending.", "info")
     elif decision == 'Reject':
+        rej_note = remarks or 'Not selected'
         conn.execute("""
             UPDATE volunteer_applications SET status = 'Rejected', final_decision = 'Rejected', coordinator_remarks = ?,
                 evaluated_by = ?, evaluated_by_id = ?, assigned_approver_id = COALESCE(assigned_approver_id, ?),
                 evaluated_at = CURRENT_TIMESTAMP, decision_timestamp = CURRENT_TIMESTAMP, result_published_at = CURRENT_TIMESTAMP
             WHERE id = ?
-        """, (remarks or 'Not selected', admin['full_name'], admin['id'], admin['id'], app_id))
-        log_app_history(conn, app_id, 'Rejected', remarks or 'Rejected by President', 'Club President', admin['id'])
+        """, (rej_note, admin['full_name'], admin['id'], admin['id'], app_id))
+        log_app_history(conn, app_id, 'Rejected', rej_note, 'Club President', admin['id'])
         conn.execute("INSERT INTO notifications (student_id, club_id, title, message, type, link) VALUES (?, ?, 'Secretary Application Update', ?, 'warning', '/my-applications')",
-                     (student['id'], club['id'], f"Your Secretary application for {club['name']} was rejected. {remarks}"))
+                     (student['id'], club['id'], f"Your Secretary application for {club['name']} has been rejected. Remarks: {rej_note}"))
         flash("Secretary application rejected.", "info")
 
     conn.commit()
@@ -4921,10 +4994,8 @@ def coordinator_applications():
     if status_filter and status_filter != 'All':
         if status_filter == 'Pending':
             q += " AND va.status IN ('Pending', 'Submitted', 'Under Review')"
-        elif status_filter == 'Accepted':
-            q += " AND va.status IN ('Accepted', 'Selected')"
-        elif status_filter == 'Selected':
-            q += " AND va.status = 'Selected'"
+        elif status_filter in ('Accepted', 'Shortlisted'):
+            q += " AND va.status IN ('Accepted', 'Shortlisted')"
         else:
             q += " AND va.status = ?"
             params.append(status_filter)
@@ -5001,21 +5072,30 @@ def coordinator_application_action(app_id):
 
     if action in ('Accept', 'Selected'):
         new_st = 'Selected' if action == 'Selected' else 'Accepted'
+        shortlist_msg = remarks or ('Selected as Club Volunteer' if new_st == 'Selected' else 'Shortlisted for interview by Coordinator')
         conn.execute("""
             UPDATE volunteer_applications
             SET status = ?, final_decision = ?, coordinator_remarks = ?,
                 evaluated_by = ?, evaluated_by_id = ?,
                 assigned_approver_id = COALESCE(assigned_approver_id, ?),
                 coordinator_id = COALESCE(coordinator_id, ?),
-                evaluated_at = CURRENT_TIMESTAMP, decision_timestamp = CURRENT_TIMESTAMP, result_published_at = CURRENT_TIMESTAMP
+                evaluated_at = CURRENT_TIMESTAMP, decision_timestamp = CURRENT_TIMESTAMP,
+                result_published_at = CASE WHEN ? = 'Selected' THEN CURRENT_TIMESTAMP ELSE result_published_at END
             WHERE id = ?
-        """, (new_st, new_st, remarks or 'Accepted as Club Volunteer', admin['full_name'], admin['id'], admin['id'], admin['id'], app_id))
-        log_app_history(conn, app_id, new_st, remarks or f'{new_st} by Coordinator', 'Club Coordinator', admin['id'])
-        conn.execute("""
-            INSERT INTO notifications (student_id, club_id, title, message, type, link)
-            VALUES (?, ?, 'Volunteer Application Accepted!', ?, 'success', '/my-applications')
-        """, (app_rec['student_id'], club['id'], f"Your Volunteer application for {club['name']} was {new_st.upper()} by {admin['full_name']}! {remarks}"))
-        flash(f"Volunteer application {new_st.upper()}!", "success")
+        """, (new_st, 'Selected' if new_st == 'Selected' else 'Shortlisted', shortlist_msg,
+              admin['full_name'], admin['id'], admin['id'], admin['id'], new_st, app_id))
+        log_app_history(conn, app_id, new_st, shortlist_msg, 'Club Coordinator', admin['id'])
+        if new_st == 'Selected':
+            conn.execute("""
+                INSERT INTO notifications (student_id, club_id, title, message, type, link)
+                VALUES (?, ?, 'Congratulations! You are Selected!', ?, 'success', '/my-applications')
+            """, (app_rec['student_id'], club['id'], f"Congratulations! You have been selected for Volunteer in {club['name']}. {shortlist_msg}"))
+        else:
+            conn.execute("""
+                INSERT INTO notifications (student_id, club_id, title, message, type, link)
+                VALUES (?, ?, 'Application Shortlisted!', ?, 'success', '/my-applications')
+            """, (app_rec['student_id'], club['id'], f"Congratulations! Your Volunteer application ({app_rec['application_code'] or app_id}) for {club['name']} has been shortlisted for the next stage. {shortlist_msg}"))
+        flash(f"Application {'SELECTED' if new_st == 'Selected' else 'SHORTLISTED (Accepted)'}! You can now schedule an interview.", "success")
     elif action == 'Reject':
         rej_note = remarks or 'Rejected by Coordinator'
         conn.execute("""
@@ -5792,8 +5872,11 @@ def my_applications_page():
     norm_year = normalize_academic_year(student['year'])
     eligible_pos = get_eligible_position_for_year(norm_year)
     applications = conn.execute("""
-        SELECT va.*, c.name as club_name, COALESCE(vp.title, va.preferred_position, va.applied_position) as position_title
+        SELECT va.*, c.name as club_name,
+               COALESCE(vp.title, va.preferred_position, va.applied_position) as position_title,
+               COALESCE(NULLIF(va.resume_path, ''), s.resume_url) as effective_resume_path
         FROM volunteer_applications va
+        JOIN students s ON va.student_id = s.id
         JOIN clubs c ON va.club_id = c.id
         LEFT JOIN volunteer_positions vp ON va.position_id = vp.id
         WHERE va.student_id = ?
@@ -5804,6 +5887,72 @@ def my_applications_page():
     return render_template('student_my_applications.html',
                            student=student, norm_year=norm_year, eligible_pos=eligible_pos,
                            applications=applications, unread_notifs_count=unread_count, active_page='applications')
+
+
+@app.route('/student/applications/<int:app_id>')
+def student_application_detail(app_id):
+    """Student views complete details, interview schedule, Google Meet link, and final result for their own application."""
+    student_id = session.get('student_id')
+    if not student_id:
+        return redirect(url_for('unified_login'))
+    conn = get_db_connection()
+    student = conn.execute("SELECT * FROM students WHERE id = ?", (student_id,)).fetchone()
+    app_rec = conn.execute("""
+        SELECT va.*, c.name as club_name, c.category as club_category,
+               COALESCE(vp.title, va.preferred_position, va.applied_position) as position_title,
+               COALESCE(NULLIF(va.resume_path, ''), s.resume_url) as effective_resume_path
+        FROM volunteer_applications va
+        JOIN students s ON va.student_id = s.id
+        JOIN clubs c ON va.club_id = c.id
+        LEFT JOIN volunteer_positions vp ON va.position_id = vp.id
+        WHERE va.id = ?
+    """, (app_id,)).fetchone()
+    if not app_rec or app_rec['student_id'] != student_id:
+        conn.close()
+        flash("Unauthorized: You can only view your own applications.", "danger")
+        return redirect(url_for('my_applications_page')), 403
+
+    interviews = conn.execute(
+        "SELECT * FROM application_interviews WHERE application_id = ? ORDER BY id DESC",
+        (app_id,)
+    ).fetchall()
+    history = conn.execute(
+        "SELECT * FROM application_status_history WHERE application_id = ? ORDER BY id DESC",
+        (app_id,)
+    ).fetchall()
+    unread_count = conn.execute("SELECT COUNT(*) as cnt FROM notifications WHERE student_id = ? AND is_read = 0", (student_id,)).fetchone()['cnt']
+    conn.close()
+    return render_template('student_application_detail.html',
+                           student=student, norm_year=normalize_academic_year(student['year']),
+                           app_rec=app_rec, interviews=interviews, history=history,
+                           unread_notifs_count=unread_count, active_page='applications')
+
+
+@app.route('/student/interviews')
+def student_interviews_page():
+    """Student Portal -> Interview Schedule: displays all upcoming and past interviews with Join Google Meet button."""
+    student_id = session.get('student_id')
+    if not student_id:
+        return redirect(url_for('unified_login'))
+    conn = get_db_connection()
+    student = conn.execute("SELECT * FROM students WHERE id = ?", (student_id,)).fetchone()
+    interviews = conn.execute("""
+        SELECT ai.*, va.application_code, va.applied_position, va.status as app_status,
+               va.final_decision, va.final_remarks as app_final_remarks,
+               COALESCE(vp.title, va.preferred_position, va.applied_position) as position_title,
+               c.name as club_name
+        FROM application_interviews ai
+        JOIN volunteer_applications va ON ai.application_id = va.id
+        JOIN clubs c ON ai.club_id = c.id
+        LEFT JOIN volunteer_positions vp ON va.position_id = vp.id
+        WHERE ai.student_id = ?
+        ORDER BY ai.interview_date DESC, ai.id DESC
+    """, (student_id,)).fetchall()
+    unread_count = conn.execute("SELECT COUNT(*) as cnt FROM notifications WHERE student_id = ? AND is_read = 0", (student_id,)).fetchone()['cnt']
+    conn.close()
+    return render_template('student_interviews.html',
+                           student=student, norm_year=normalize_academic_year(student['year']),
+                           interviews=interviews, unread_notifs_count=unread_count, active_page='interviews')
 
 
 @app.route('/my-profile', methods=['GET', 'POST'])
@@ -5968,6 +6117,362 @@ def view_application_resume(app_id):
         return redirect(request.referrer or url_for('unified_login'))
     as_dl = request.args.get('download') == '1'
     return send_from_directory(os.path.dirname(abs_p), os.path.basename(abs_p), as_attachment=as_dl)
+
+
+def validate_meeting_url(url):
+    """Validate a real user-pasted meeting URL (Google Meet or valid HTTPS meeting URL). Never fabricates links."""
+    raw = (url or '').strip()
+    if not raw:
+        return False, "Google Meet link is required for Online interviews."
+    from urllib.parse import urlparse
+    parsed = urlparse(raw)
+    if parsed.scheme not in ('http', 'https') or not parsed.netloc:
+        return False, "Please enter a valid meeting URL starting with https:// (e.g., https://meet.google.com/abc-defg-hij)."
+    host = parsed.netloc.lower()
+    if 'meet.google.com' in host:
+        path_part = (parsed.path or '').strip('/')
+        if len(path_part) < 3:
+            return False, "Please paste a complete Google Meet link (e.g., https://meet.google.com/abc-defg-hij)."
+    return True, raw
+
+
+def authorize_authority_for_application(conn, app_id):
+    """Verify logged-in authority owns this application's club, approval stage, and approver assignment."""
+    admin = get_any_current_admin()
+    if not admin:
+        return None, None, None, ("Please sign in with your authority account.", 401)
+    app_rec = conn.execute("""
+        SELECT va.*, s.name as student_name, s.roll_no as student_code, s.email as student_email,
+               s.phone as student_phone, s.department as student_dept, s.year as student_year,
+               s.profile_picture as student_photo,
+               COALESCE(NULLIF(va.resume_path, ''), s.resume_url) as effective_resume_path,
+               c.name as club_name,
+               COALESCE(vp.title, va.preferred_position, va.applied_position) as position_title
+        FROM volunteer_applications va
+        JOIN students s ON va.student_id = s.id
+        JOIN clubs c ON va.club_id = c.id
+        LEFT JOIN volunteer_positions vp ON va.position_id = vp.id
+        WHERE va.id = ?
+    """, (app_id,)).fetchone()
+    if not app_rec:
+        return admin, None, None, ("Application not found.", 404)
+
+    role = admin['role']
+    pos = (app_rec['applied_position'] or 'Volunteer').strip()
+    approver_match = (app_rec['assigned_approver_id'] is None or app_rec['assigned_approver_id'] == admin['id'])
+
+    allowed = False
+    back_endpoint = 'unified_login'
+    sidebar_template = 'components/coordinator_sidebar.html'
+    if role in ('Club Coordinator', 'Coordinator'):
+        allowed = (admin['assigned_club_id'] == app_rec['club_id']
+                   and pos in ('Volunteer', 'Club Volunteer', '')
+                   and (approver_match or (app_rec['assigned_approver_id'] is None and app_rec['coordinator_id'] in (None, admin['id']))))
+        back_endpoint = 'coordinator_applications'
+        sidebar_template = 'components/coordinator_sidebar.html'
+    elif role in ('Club Secretary', 'Secretary'):
+        allowed = (admin['assigned_club_id'] == app_rec['club_id'] and pos == 'Coordinator' and approver_match)
+        back_endpoint = 'secretary_applications'
+        sidebar_template = 'components/secretary_sidebar.html'
+    elif role in ('Club President', 'President'):
+        allowed = (admin['assigned_club_id'] == app_rec['club_id'] and pos == 'Secretary' and approver_match)
+        back_endpoint = 'president_secretary_applications'
+        sidebar_template = 'components/president_sidebar.html'
+    elif role in ('Faculty Admin', 'Admin'):
+        allowed = (pos == 'President')
+        back_endpoint = 'admin_presidents'
+        sidebar_template = 'components/faculty_sidebar.html'
+
+    if not allowed:
+        return admin, app_rec, {'back_endpoint': back_endpoint, 'sidebar_template': sidebar_template}, ("Unauthorized: You cannot access applications outside your club or approval stage.", 403)
+
+    student_row = conn.execute("SELECT * FROM students WHERE id = ?", (app_rec['student_id'],)).fetchone()
+    if is_self_application(admin, student_row):
+        return admin, app_rec, {'back_endpoint': back_endpoint, 'sidebar_template': sidebar_template}, ("Security Rule: You cannot manage your own application.", 403)
+
+    club = conn.execute("SELECT * FROM clubs WHERE id = ?", (app_rec['club_id'],)).fetchone()
+    unread_n = conn.execute("SELECT COUNT(*) as cnt FROM notifications WHERE admin_id = ? AND is_read = 0", (admin['id'],)).fetchone()['cnt']
+    unread_m = conn.execute("SELECT COUNT(*) as cnt FROM messages WHERE receiver_admin_id = ? AND is_read = 0", (admin['id'],)).fetchone()['cnt']
+    ctx = {
+        'club': club,
+        'unread_notif_count': unread_n + unread_m,
+        'back_endpoint': back_endpoint,
+        'sidebar_template': sidebar_template,
+    }
+    return admin, app_rec, ctx, None
+
+
+@app.route('/applications/<int:app_id>/detail')
+def authority_application_detail(app_id):
+    """Unified authorized Application Detail view for Secretary, President, Faculty Admin, and Coordinator."""
+    conn = get_db_connection()
+    admin, app_rec, ctx, err = authorize_authority_for_application(conn, app_id)
+    if err:
+        msg, code = err
+        conn.close()
+        flash(msg, "danger")
+        if code == 401:
+            return redirect(url_for('unified_login')), 401
+        return redirect(url_for(ctx['back_endpoint']) if ctx else url_for('unified_login')), code
+
+    interviews = conn.execute("SELECT * FROM application_interviews WHERE application_id = ? ORDER BY id DESC", (app_id,)).fetchall()
+    history = conn.execute("SELECT * FROM application_status_history WHERE application_id = ? ORDER BY id DESC", (app_id,)).fetchall()
+    conn.close()
+    return render_template('authority_application_detail.html',
+                           admin=admin, club=ctx['club'], unread_notif_count=ctx['unread_notif_count'],
+                           sidebar_template=ctx['sidebar_template'], back_endpoint=ctx['back_endpoint'],
+                           app_rec=app_rec, interviews=interviews, history=history, active_page='applications')
+
+
+@app.route('/applications/<int:app_id>/schedule-interview', methods=['GET', 'POST'])
+def authority_schedule_interview(app_id):
+    """Schedule, Reschedule, or Cancel Interview for shortlisted applications across all authority roles."""
+    conn = get_db_connection()
+    admin, app_rec, ctx, err = authorize_authority_for_application(conn, app_id)
+    if err:
+        msg, code = err
+        conn.close()
+        flash(msg, "danger")
+        if code == 401:
+            return redirect(url_for('unified_login')), 401
+        return redirect(url_for(ctx['back_endpoint']) if ctx else url_for('unified_login')), code
+
+    if request.method == 'POST':
+        action_type = request.form.get('action_type', 'schedule').strip().lower()
+        if action_type == 'cancel':
+            conn.execute("""
+                UPDATE application_interviews SET status = 'Cancelled', updated_at = CURRENT_TIMESTAMP
+                WHERE application_id = ? AND status IN ('Scheduled', 'Rescheduled')
+            """, (app_id,))
+            conn.execute("""
+                UPDATE volunteer_applications
+                SET status = 'Accepted', interview_status = 'Cancelled',
+                    interview_remarks = COALESCE(NULLIF(?, ''), interview_remarks)
+                WHERE id = ?
+            """, (request.form.get('remarks', '').strip(), app_id))
+            log_app_history(conn, app_id, 'Interview Cancelled', request.form.get('remarks', '').strip() or 'Interview cancelled by authority', admin['role'], admin['id'])
+            conn.execute("""
+                INSERT INTO notifications (student_id, club_id, title, message, type, link)
+                VALUES (?, ?, 'Interview Cancelled', ?, 'warning', '/student/interviews')
+            """, (app_rec['student_id'], app_rec['club_id'],
+                  f"Your interview for {app_rec['position_title']} in {app_rec['club_name']} ({app_rec['application_code'] or app_id}) has been cancelled. Check My Applications for updates."))
+            conn.commit()
+            conn.close()
+            flash("Interview cancelled and student notified.", "info")
+            return redirect(url_for(ctx['back_endpoint']))
+
+        if app_rec['status'] not in ('Accepted', 'Shortlisted', 'Interview Scheduled'):
+            conn.close()
+            flash("Please Accept / Shortlist the application before scheduling an interview.", "warning")
+            return redirect(url_for(ctx['back_endpoint'])), 400
+
+        interview_date = request.form.get('interview_date', '').strip()
+        start_time = request.form.get('start_time', '').strip()
+        end_time = request.form.get('end_time', '').strip()
+        interview_mode = request.form.get('interview_mode', 'Online – Google Meet').strip()
+        meeting_link = request.form.get('meeting_link', '').strip()
+        venue = request.form.get('venue', '').strip()
+        instructions = request.form.get('instructions', '').strip()
+        interviewer_name = request.form.get('interviewer_name', '').strip() or admin['full_name']
+        remarks = request.form.get('remarks', '').strip()
+
+        if not (interview_date and start_time and end_time):
+            conn.close()
+            flash("Interview Date, Start Time, and End Time are required.", "danger")
+            return redirect(url_for('authority_schedule_interview', app_id=app_id))
+
+        is_online = interview_mode.lower().startswith('online')
+        if is_online:
+            ok, link_or_err = validate_meeting_url(meeting_link)
+            if not ok:
+                conn.close()
+                flash(link_or_err, "danger")
+                return redirect(url_for('authority_schedule_interview', app_id=app_id))
+            meeting_link = link_or_err
+            venue = venue or 'Online – Google Meet'
+        else:
+            if not venue:
+                conn.close()
+                flash("Please enter Campus Venue / Room Number for Offline interview.", "danger")
+                return redirect(url_for('authority_schedule_interview', app_id=app_id))
+            meeting_link = ''
+
+        is_reschedule = (app_rec['status'] == 'Interview Scheduled' or action_type == 'reschedule' or bool(app_rec['interview_date']))
+        iv_status = 'Rescheduled' if is_reschedule else 'Scheduled'
+
+        if is_reschedule:
+            conn.execute("""
+                UPDATE application_interviews SET status = 'Superseded', updated_at = CURRENT_TIMESTAMP
+                WHERE application_id = ? AND status IN ('Scheduled', 'Rescheduled')
+            """, (app_id,))
+
+        conn.execute("""
+            INSERT INTO application_interviews (
+                application_id, student_id, club_id, interviewer_id, interviewer_name,
+                interview_date, start_time, end_time, interview_mode, meeting_link,
+                venue, instructions, remarks, status
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, (app_id, app_rec['student_id'], app_rec['club_id'], admin['id'], interviewer_name,
+              interview_date, start_time, end_time, interview_mode, meeting_link,
+              venue, instructions, remarks, iv_status))
+
+        conn.execute("""
+            UPDATE volunteer_applications
+            SET status = 'Interview Scheduled',
+                interview_status = ?,
+                interview_date = ?,
+                interview_start_time = ?,
+                interview_end_time = ?,
+                interview_mode = ?,
+                meeting_link = ?,
+                interview_venue = ?,
+                interview_instructions = ?,
+                interviewer_id = ?,
+                interviewer_name = ?,
+                interview_remarks = ?,
+                interview_scheduled_at = CURRENT_TIMESTAMP
+            WHERE id = ?
+        """, (iv_status, interview_date, start_time, end_time, interview_mode, meeting_link,
+              venue, instructions, admin['id'], interviewer_name, remarks, app_id))
+
+        log_app_history(conn, app_id, 'Interview Scheduled',
+                        f"{iv_status} on {interview_date} ({start_time} - {end_time}) [{interview_mode}] by {interviewer_name}",
+                        admin['role'], admin['id'])
+
+        if is_reschedule:
+            notif_title = "Interview Rescheduled"
+            notif_msg = (f"Your interview schedule for {app_rec['position_title']} in {app_rec['club_name']} ({app_rec['application_code'] or app_id}) "
+                         f"has been updated. New schedule: {interview_date} from {start_time} to {end_time} ({interview_mode}).")
+        else:
+            notif_title = "Interview Scheduled"
+            notif_msg = (f"Congratulations! Your application ({app_rec['application_code'] or app_id}) has been shortlisted. "
+                         f"Your interview for {app_rec['position_title']} in {app_rec['club_name']} is scheduled on {interview_date} at {start_time} - {end_time} ({interview_mode}).")
+
+        conn.execute("""
+            INSERT INTO notifications (student_id, club_id, title, message, type, link)
+            VALUES (?, ?, ?, ?, 'info', '/student/interviews')
+        """, (app_rec['student_id'], app_rec['club_id'], notif_title, notif_msg))
+
+        conn.commit()
+        conn.close()
+        flash(f"Interview {iv_status.lower()} successfully for {app_rec['student_name']} on {interview_date} at {start_time}!", "success")
+        return redirect(url_for(ctx['back_endpoint']))
+
+    latest_iv = conn.execute("SELECT * FROM application_interviews WHERE application_id = ? ORDER BY id DESC LIMIT 1", (app_id,)).fetchone()
+    conn.close()
+    return render_template('schedule_interview.html',
+                           admin=admin, club=ctx['club'], unread_notif_count=ctx['unread_notif_count'],
+                           sidebar_template=ctx['sidebar_template'], back_endpoint=ctx['back_endpoint'],
+                           app_rec=app_rec, latest_iv=latest_iv, active_page='applications')
+
+
+@app.route('/applications/<int:app_id>/final-selection', methods=['POST'])
+def authority_final_selection(app_id):
+    """Record final interview result (Selected or Not Selected) with authority, timestamp, remarks & role promotion."""
+    conn = get_db_connection()
+    admin, app_rec, ctx, err = authorize_authority_for_application(conn, app_id)
+    if err:
+        msg, code = err
+        conn.close()
+        flash(msg, "danger")
+        if code == 401:
+            return redirect(url_for('unified_login')), 401
+        return redirect(url_for(ctx['back_endpoint']) if ctx else url_for('unified_login')), code
+
+    result = request.form.get('result', '').strip()
+    final_remarks = request.form.get('final_remarks', '').strip()
+    if result not in ('Selected', 'Not Selected'):
+        conn.close()
+        flash("Invalid final selection result.", "danger")
+        return redirect(url_for(ctx['back_endpoint'])), 400
+
+    pos_type = (app_rec['applied_position'] or 'Volunteer').strip()
+    student = conn.execute("SELECT * FROM students WHERE id = ?", (app_rec['student_id'],)).fetchone()
+
+    if result == 'Selected':
+        remarks_val = final_remarks or f"Selected as {pos_type} in {app_rec['club_name']}"
+        promo_msg = ""
+        if pos_type in ('Coordinator', 'Secretary', 'President'):
+            target_role = f"Club {pos_type}"
+            if pos_type == 'President':
+                for pp in conn.execute("SELECT id FROM admins WHERE assigned_club_id = ? AND role IN ('Club President', 'President') AND status = 'Active'", (app_rec['club_id'],)).fetchall():
+                    conn.execute("UPDATE admins SET status = 'Inactive' WHERE id = ?", (pp['id'],))
+            _, uname = promote_student_to_role(conn, student, app_rec['club_id'], target_role, admin)
+            promo_msg = f" Your {target_role} portal login is now active (username: '{uname}' or '{student['email']}')."
+
+        conn.execute("""
+            UPDATE volunteer_applications
+            SET status = 'Selected',
+                final_decision = 'Selected',
+                interview_status = 'Completed',
+                final_selection_authority_id = ?,
+                final_selection_authority = ?,
+                selection_date = CURRENT_TIMESTAMP,
+                final_remarks = ?,
+                coordinator_remarks = ?,
+                evaluated_by = ?,
+                evaluated_by_id = ?,
+                decision_timestamp = CURRENT_TIMESTAMP,
+                result_published_at = CURRENT_TIMESTAMP
+            WHERE id = ?
+        """, (admin['id'], admin['full_name'], remarks_val, remarks_val, admin['full_name'], admin['id'], app_id))
+
+        conn.execute("""
+            UPDATE application_interviews
+            SET status = 'Completed', selection_result = 'Selected', final_remarks = ?, updated_at = CURRENT_TIMESTAMP
+            WHERE application_id = ? AND status IN ('Scheduled', 'Rescheduled', 'Completed')
+        """, (remarks_val, app_id))
+
+        if app_rec['position_id']:
+            pos_row = conn.execute("SELECT members_required, vacancies FROM volunteer_positions WHERE id = ?", (app_rec['position_id'],)).fetchone()
+            if pos_row:
+                tot = pos_row['members_required'] or pos_row['vacancies'] or 5
+                acc = conn.execute("SELECT COUNT(*) as c FROM volunteer_applications WHERE position_id = ? AND status IN ('Accepted', 'Selected')", (app_rec['position_id'],)).fetchone()['c']
+                conn.execute("UPDATE volunteer_positions SET vacancies = ? WHERE id = ?", (max(0, tot - acc), app_rec['position_id']))
+
+        log_app_history(conn, app_id, 'Selected', remarks_val, admin['role'], admin['id'])
+        conn.execute("""
+            INSERT INTO notifications (student_id, club_id, title, message, type, link)
+            VALUES (?, ?, 'Congratulations! Final Selection Announced', ?, 'success', '/my-applications')
+        """, (student['id'], app_rec['club_id'],
+              f"Congratulations! You have been selected for {app_rec['position_title']} ({pos_type}) in {app_rec['club_name']}.{promo_msg} Remarks: {remarks_val}"))
+        flash(f"Marked {student['name']} as SELECTED for {app_rec['position_title']}!", "success")
+    else:
+        remarks_val = final_remarks or "Not selected after interview evaluation."
+        conn.execute("""
+            UPDATE volunteer_applications
+            SET status = 'Not Selected',
+                final_decision = 'Not Selected',
+                interview_status = 'Completed',
+                final_selection_authority_id = ?,
+                final_selection_authority = ?,
+                selection_date = CURRENT_TIMESTAMP,
+                final_remarks = ?,
+                coordinator_remarks = ?,
+                evaluated_by = ?,
+                evaluated_by_id = ?,
+                decision_timestamp = CURRENT_TIMESTAMP,
+                result_published_at = CURRENT_TIMESTAMP
+            WHERE id = ?
+        """, (admin['id'], admin['full_name'], remarks_val, remarks_val, admin['full_name'], admin['id'], app_id))
+
+        conn.execute("""
+            UPDATE application_interviews
+            SET status = 'Completed', selection_result = 'Not Selected', final_remarks = ?, updated_at = CURRENT_TIMESTAMP
+            WHERE application_id = ? AND status IN ('Scheduled', 'Rescheduled', 'Completed')
+        """, (remarks_val, app_id))
+
+        log_app_history(conn, app_id, 'Not Selected', remarks_val, admin['role'], admin['id'])
+        conn.execute("""
+            INSERT INTO notifications (student_id, club_id, title, message, type, link)
+            VALUES (?, ?, 'Interview Result: Not Selected', ?, 'warning', '/my-applications')
+        """, (student['id'], app_rec['club_id'],
+              f"Your interview result for {app_rec['position_title']} in {app_rec['club_name']} is Not Selected. Remarks: {remarks_val}"))
+        flash(f"Marked {student['name']} as Not Selected.", "info")
+
+    conn.commit()
+    conn.close()
+    return redirect(url_for(ctx['back_endpoint']))
 
 
 @app.route('/student/notifications')

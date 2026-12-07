@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Application Details - {{ app_rec['student_name'] }} - VIT Club Hub</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261207_v2">
+</head>
+<body style="margin: 0; background-color: #F8FAFC; color: #1E293B; font-family: 'Plus Jakarta Sans', sans-serif;">
+    <div class="vit-dashboard-layout">
+        {% include sidebar_template %}
+
+        <main class="vit-main-content">
+            <header class="vit-topbar" style="padding: 1.2rem 2rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+                <div>
+                    <h2 style="font-size: 1.35rem; font-weight: 800; margin: 0; color: #111827;">Application Details: {{ app_rec['student_name'] }}</h2>
+                    <span style="font-size: 0.84rem; color: #64748B;">{{ app_rec['club_name'] }} &bull; Position: {{ app_rec['position_title'] }} ({{ app_rec['applied_position'] or 'Volunteer' }}) &bull; Code: {{ app_rec['application_code'] or app_rec['id'] }} &bull; Authority: {{ app_rec['approving_authority_role'] or 'Coordinator' }}</span>
+                </div>
+                <a href="{{ url_for(back_endpoint) }}" class="ds-btn ds-btn-outline">&larr; Back to Applications</a>
+            </header>
+
+            <div style="padding: 2rem; max-width: 940px;">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}{% for category, message in messages %}
+                        <div class="ds-card" style="margin-bottom: 1.25rem; padding: 0.95rem 1.25rem; font-weight: 700; background: #EFF6FF; border-color: #BFDBFE; color: #2563EB;">{{ message }}</div>
+                    {% endfor %}{% endif %}
+                {% endwith %}
+
+                <div class="ds-card" style="margin-bottom: 1.5rem;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; padding-bottom: 1rem; border-bottom: 1px solid #E2E8F0; margin-bottom: 1.25rem;">
+                        <div>
+                            <h3 style="margin: 0; font-size: 1.2rem; font-weight: 800; color: #111827;">{{ app_rec['student_name'] }}</h3>
+                            <div style="font-size: 0.84rem; color: #64748B;">PRN: {{ app_rec['student_code'] }} &bull; {{ app_rec['student_dept'] }} &bull; {{ app_rec['student_year'] }}</div>
+                            <div style="font-size: 0.82rem; color: #2563EB; font-weight: 600;">{{ app_rec['student_email'] }}{% if app_rec['student_phone'] %} &bull; {{ app_rec['student_phone'] }}{% endif %} &bull; Applied: {{ (app_rec['applied_at']|string)[:16] }}</div>
+                        </div>
+                        <span class="ds-badge {{ 'ds-badge-success' if app_rec['status'] in ['Accepted','Selected'] else ('ds-badge-danger' if app_rec['status'] in ['Rejected','Not Selected'] else ('ds-badge-primary' if app_rec['status']=='Interview Scheduled' else 'ds-badge-warning')) }}">{{ app_rec['status'] }}</span>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: 1fr; gap: 1rem; margin-bottom: 1.25rem;">
+                        <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:12px;padding:1rem;">
+                            <div style="font-size:0.74rem;font-weight:800;color:#64748B;text-transform:uppercase;">Skills &amp; Experience</div>
+                            <p style="margin:0.35rem 0 0 0;color:#111827;">{{ app_rec['skills'] or 'Not specified' }}</p>
+                        </div>
+                        <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:12px;padding:1rem;">
+                            <div style="font-size:0.74rem;font-weight:800;color:#64748B;text-transform:uppercase;">Statement / Motivation</div>
+                            <p style="margin:0.35rem 0 0 0;color:#111827;">{{ app_rec['why_join_club'] or 'Not provided' }}</p>
+                        </div>
+                        <div style="background:#EFF6FF;border:1px solid #BFDBFE;border-radius:12px;padding:1rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;">
+                            <div>
+                                <div style="font-size:0.74rem;font-weight:800;color:#2563EB;text-transform:uppercase;">Attached Resume</div>
+                                <div style="font-weight:700;color:#111827;">{{ app_rec['resume_filename'] or ('Resume File' if app_rec['effective_resume_path'] else 'No resume attached') }}</div>
+                            </div>
+                            <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+                                {% if app_rec['effective_resume_path'] %}
+                                <a href="{{ url_for('view_application_resume', app_id=app_rec['id']) }}" target="_blank" class="ds-btn ds-btn-primary"><i class="fa-solid fa-eye"></i> View Resume</a>
+                                <a href="{{ url_for('view_application_resume', app_id=app_rec['id'], download=1) }}" class="ds-btn ds-btn-outline"><i class="fa-solid fa-download"></i> Download</a>
+                                {% endif %}
+                                <a href="{{ url_for('internal_messages', to_student=app_rec['student_id']) }}" class="ds-btn ds-btn-success"><i class="fa-solid fa-envelope"></i> Message Student</a>
+                            </div>
+                        </div>
+                    </div>
+
+                    {% if app_rec['interview_date'] %}
+                    <div style="background:#EEF2FF;border:1px solid #C7D2FE;border-radius:14px;padding:1.15rem;margin-bottom:1.25rem;">
+                        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;">
+                            <strong style="color:#3730A3;"><i class="fa-solid fa-calendar-days"></i> Interview Schedule ({{ app_rec['interview_status'] or 'Scheduled' }})</strong>
+                            {% if app_rec['meeting_link'] %}
+                            <a href="{{ app_rec['meeting_link'] }}" target="_blank" rel="noopener noreferrer" class="ds-btn ds-btn-primary" style="padding:0.4rem 0.9rem;font-size:0.8rem;"><i class="fa-solid fa-video"></i> Open Google Meet</a>
+                            {% endif %}
+                        </div>
+                        <div style="font-size:0.86rem;color:#1E1B4B;margin-top:0.45rem;">
+                            <strong>Date:</strong> {{ app_rec['interview_date'] }} &bull;
+                            <strong>Time:</strong> {{ app_rec['interview_start_time'] }} - {{ app_rec['interview_end_time'] }} &bull;
+                            <strong>Mode:</strong> {{ app_rec['interview_mode'] }}
+                        </div>
+                        <div style="font-size:0.84rem;color:#312E81;margin-top:0.25rem;">
+                            <strong>Interviewer:</strong> {{ app_rec['interviewer_name'] or '-' }}
+                            {% if app_rec['interview_venue'] %} &bull; <strong>Venue:</strong> {{ app_rec['interview_venue'] }}{% endif %}
+                        </div>
+                        {% if app_rec['interview_instructions'] %}
+                        <div style="font-size:0.82rem;color:#4338CA;margin-top:0.25rem;"><strong>Instructions:</strong> {{ app_rec['interview_instructions'] }}</div>
+                        {% endif %}
+                    </div>
+                    {% endif %}
+
+                    {% if app_rec['status'] in ['Accepted', 'Shortlisted', 'Interview Scheduled'] %}
+                    <div style="display:flex;gap:0.75rem;flex-wrap:wrap;align-items:center;margin-bottom:1.25rem;">
+                        <a href="{{ url_for('authority_schedule_interview', app_id=app_rec['id']) }}" class="ds-btn ds-btn-primary">
+                            <i class="fa-solid fa-calendar-plus"></i> {{ 'Reschedule / Manage Interview' if app_rec['status'] == 'Interview Scheduled' else 'Schedule Interview' }}
+                        </a>
+                    </div>
+
+                    <form method="POST" action="{{ url_for('authority_final_selection', app_id=app_rec['id']) }}" style="display:flex;gap:0.6rem;flex-wrap:wrap;align-items:center;padding:1rem;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:12px;">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <strong style="font-size:0.86rem;color:#111827;">Final Selection:</strong>
+                        <input type="text" name="final_remarks" value="{{ app_rec['final_remarks'] or '' }}" placeholder="Final selection remarks..." style="flex:1;min-width:200px;padding:0.55rem 0.85rem;border:1px solid #CBD5E1;border-radius:10px;">
+                        <button type="submit" name="result" value="Selected" class="ds-btn ds-btn-success"><i class="fa-solid fa-award"></i> Select Student</button>
+                        <button type="submit" name="result" value="Not Selected" class="ds-btn ds-btn-danger"><i class="fa-solid fa-user-xmark"></i> Not Selected</button>
+                    </form>
+                    {% endif %}
+                </div>
+            </div>
+        </main>
+    </div>
+</body>
+</html>

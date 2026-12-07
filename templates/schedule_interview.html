@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Schedule Interview - {{ app_rec['application_code'] or ('APP-' ~ app_rec['id']) }} - VIT Club Hub</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261207_v2">
+    <style>
+        .fg { display: flex; flex-direction: column; gap: 0.35rem; margin-bottom: 1rem; }
+        .fg label { font-size: 0.8rem; font-weight: 700; color: #334155; }
+        .fg input, .fg select, .fg textarea { padding: 0.68rem 0.9rem; border: 1px solid #CBD5E1; border-radius: 10px; font-family: inherit; font-size: 0.9rem; background: #FFF; color: #111827; }
+        .fg input[readonly] { background: #F1F5F9; color: #475569; font-weight: 600; }
+    </style>
+</head>
+<body style="margin: 0; background-color: #F8FAFC; color: #1E293B; font-family: 'Plus Jakarta Sans', sans-serif;">
+    <div class="vit-dashboard-layout">
+        {% include sidebar_template %}
+
+        <main class="vit-main-content">
+            <header class="vit-topbar" style="padding: 1.2rem 2rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+                <div>
+                    <h2 style="font-size: 1.35rem; font-weight: 800; margin: 0; color: #111827;">
+                        <i class="fa-solid fa-calendar-check" style="color: #4F46E5;"></i>
+                        {{ 'Reschedule Interview' if app_rec['status'] == 'Interview Scheduled' or app_rec['interview_date'] else 'Schedule Interview' }}
+                    </h2>
+                    <span style="font-size: 0.84rem; color: #64748B;">
+                        {{ app_rec['club_name'] }} &bull; {{ app_rec['student_name'] }} &bull; {{ app_rec['application_code'] or ('APP-' ~ app_rec['id']) }}
+                    </span>
+                </div>
+                <a href="{{ url_for(back_endpoint) }}" class="ds-btn ds-btn-outline">&larr; Back to Applications</a>
+            </header>
+
+            <div style="padding: 2rem; max-width: 880px;">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}{% for category, message in messages %}
+                        <div class="ds-card" style="margin-bottom: 1.25rem; padding: 0.95rem 1.25rem; font-weight: 700; background: {% if category=='danger' %}#FEE2E2;border-color:#FECACA;color:#991B1B;{% elif category=='warning' %}#FEF3C7;border-color:#FDE68A;color:#B45309;{% else %}#EFF6FF;border-color:#BFDBFE;color:#2563EB;{% endif %}">{{ message }}</div>
+                    {% endfor %}{% endif %}
+                {% endwith %}
+
+                <div class="ds-card">
+                    <form method="POST" action="{{ url_for('authority_schedule_interview', app_id=app_rec['id']) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="action_type" value="{{ 'reschedule' if app_rec['status'] == 'Interview Scheduled' or app_rec['interview_date'] else 'schedule' }}">
+
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 1rem;">
+                            <div class="fg">
+                                <label>1. Student Name</label>
+                                <input type="text" value="{{ app_rec['student_name'] }}" readonly>
+                            </div>
+                            <div class="fg">
+                                <label>2. Application ID</label>
+                                <input type="text" value="{{ app_rec['application_code'] or ('APP-' ~ app_rec['id']) }}" readonly>
+                            </div>
+                            <div class="fg">
+                                <label>3. Club Name</label>
+                                <input type="text" value="{{ app_rec['club_name'] }}" readonly>
+                            </div>
+                            <div class="fg">
+                                <label>4. Applied Position</label>
+                                <input type="text" value="{{ app_rec['position_title'] }} ({{ app_rec['applied_position'] or 'Volunteer' }})" readonly>
+                            </div>
+                        </div>
+
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-top: 0.5rem;">
+                            <div class="fg">
+                                <label>5. Interview Date *</label>
+                                <input type="date" name="interview_date" value="{{ app_rec['interview_date'] or '' }}" required>
+                            </div>
+                            <div class="fg">
+                                <label>6. Interview Start Time *</label>
+                                <input type="time" name="start_time" value="{{ app_rec['interview_start_time'] or '' }}" required>
+                            </div>
+                            <div class="fg">
+                                <label>7. Interview End Time *</label>
+                                <input type="time" name="end_time" value="{{ app_rec['interview_end_time'] or '' }}" required>
+                            </div>
+                            <div class="fg">
+                                <label>8. Interview Mode *</label>
+                                <select name="interview_mode" id="interviewModeSelect" onchange="toggleInterviewModeFields()" required>
+                                    <option value="Online – Google Meet" {{ 'selected' if not app_rec['interview_mode'] or 'Online' in (app_rec['interview_mode'] or '') else '' }}>Online – Google Meet</option>
+                                    <option value="Offline – College Campus" {{ 'selected' if 'Offline' in (app_rec['interview_mode'] or '') else '' }}>Offline – College Campus</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div id="onlineMeetBox" class="fg">
+                            <label><i class="fa-solid fa-video" style="color: #2563EB;"></i> 9. Google Meet Link * (Paste real meeting URL from Google Meet)</label>
+                            <input type="url" name="meeting_link" id="meetingLinkInput" value="{{ app_rec['meeting_link'] or '' }}" placeholder="https://meet.google.com/abc-defg-hij">
+                            <small style="color: #64748B;">Paste an active Google Meet URL you created. Students will see a Join Google Meet button.</small>
+                        </div>
+
+                        <div id="offlineVenueBox" class="fg" style="display: none;">
+                            <label><i class="fa-solid fa-location-dot" style="color: #4F46E5;"></i> Campus Location / Room Number *</label>
+                            <input type="text" name="venue" id="venueInput" value="{{ app_rec['interview_venue'] if app_rec['interview_venue'] and app_rec['interview_venue'] != 'Online – Google Meet' else '' }}" placeholder="e.g. VIT Bibwewadi Building 2, Room 304">
+                        </div>
+
+                        <div class="fg">
+                            <label>10. Interview Instructions</label>
+                            <textarea name="instructions" rows="2" placeholder="e.g. Join 5 minutes early, keep your resume and project links ready...">{{ app_rec['interview_instructions'] or '' }}</textarea>
+                        </div>
+
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem;">
+                            <div class="fg">
+                                <label>11. Interviewer Name *</label>
+                                <input type="text" name="interviewer_name" value="{{ app_rec['interviewer_name'] or admin['full_name'] }}" required>
+                            </div>
+                            <div class="fg">
+                                <label>12. Additional Remarks</label>
+                                <input type="text" name="remarks" value="{{ app_rec['interview_remarks'] or '' }}" placeholder="Optional internal/student remarks...">
+                            </div>
+                        </div>
+
+                        <div style="display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center; margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid #E2E8F0;">
+                            <button type="submit" class="ds-btn ds-btn-primary">
+                                <i class="fa-solid fa-calendar-check"></i>
+                                {{ 'Reschedule Interview' if app_rec['status'] == 'Interview Scheduled' or app_rec['interview_date'] else 'Schedule Interview' }}
+                            </button>
+                            <a href="{{ url_for(back_endpoint) }}" class="ds-btn ds-btn-outline">Cancel</a>
+                        </div>
+                    </form>
+
+                    {% if app_rec['status'] == 'Interview Scheduled' %}
+                    <form method="POST" action="{{ url_for('authority_schedule_interview', app_id=app_rec['id']) }}" style="margin-top: 1rem; padding-top: 1rem; border-top: 1px dashed #CBD5E1; display: flex; gap: 0.65rem; flex-wrap: wrap; align-items: center;">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="action_type" value="cancel">
+                        <input type="text" name="remarks" placeholder="Reason for cancelling interview (optional)..." style="flex: 1; min-width: 220px; padding: 0.55rem 0.85rem; border: 1px solid #CBD5E1; border-radius: 10px;">
+                        <button type="submit" class="ds-btn ds-btn-danger" onclick="return confirm('Cancel this scheduled interview and notify the student?');">
+                            <i class="fa-solid fa-ban"></i> Cancel Scheduled Interview
+                        </button>
+                    </form>
+                    {% endif %}
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        function toggleInterviewModeFields() {
+            const mode = document.getElementById('interviewModeSelect').value;
+            const isOnline = mode.toLowerCase().indexOf('online') !== -1;
+            document.getElementById('onlineMeetBox').style.display = isOnline ? 'flex' : 'none';
+            document.getElementById('offlineVenueBox').style.display = isOnline ? 'none' : 'flex';
+            document.getElementById('meetingLinkInput').required = isOnline;
+            document.getElementById('venueInput').required = !isOnline;
+        }
+        toggleInterviewModeFields();
+    </script>
+</body>
+</html>

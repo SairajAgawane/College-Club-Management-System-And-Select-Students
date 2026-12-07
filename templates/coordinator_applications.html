@@ -24,8 +24,10 @@
                     <select name="status" onchange="this.form.submit()" style="padding:0.55rem 0.9rem;border-radius:10px;border:1px solid #CBD5E1;background:#FFF;font-weight:600;">
                         <option value="All" {{ 'selected' if status_filter == 'All' else '' }}>All Statuses</option>
                         <option value="Pending" {{ 'selected' if status_filter == 'Pending' else '' }}>Pending</option>
-                        <option value="Accepted" {{ 'selected' if status_filter == 'Accepted' else '' }}>Accepted</option>
+                        <option value="Accepted" {{ 'selected' if status_filter == 'Accepted' else '' }}>Accepted / Shortlisted</option>
+                        <option value="Interview Scheduled" {{ 'selected' if status_filter == 'Interview Scheduled' else '' }}>Interview Scheduled</option>
                         <option value="Selected" {{ 'selected' if status_filter == 'Selected' else '' }}>Selected</option>
+                        <option value="Not Selected" {{ 'selected' if status_filter == 'Not Selected' else '' }}>Not Selected</option>
                         <option value="Rejected" {{ 'selected' if status_filter == 'Rejected' else '' }}>Rejected</option>
                     </select>
                 </form>
@@ -48,11 +50,17 @@
                                     <span class="ds-badge ds-badge-secondary" style="font-weight:800;">{{ app['application_code'] or ('APP-' ~ app['id']) }}</span>
                                     <strong style="font-size: 1.08rem; color: #111827;">{{ app['student_name'] }}</strong>
                                     <span class="ds-badge ds-badge-primary">{{ app['student_year'] }}</span>
-                                    <span class="ds-badge {{ 'ds-badge-success' if app['status'] in ['Accepted','Selected'] else ('ds-badge-danger' if app['status']=='Rejected' else 'ds-badge-warning') }}">{{ app['status'] }}</span>
+                                    <span class="ds-badge {{ 'ds-badge-success' if app['status'] in ['Accepted','Shortlisted','Selected'] else ('ds-badge-danger' if app['status'] in ['Rejected','Not Selected'] else ('ds-badge-primary' if app['status']=='Interview Scheduled' else 'ds-badge-warning')) }}">{{ 'Accepted / Shortlisted' if app['status'] == 'Accepted' else app['status'] }}</span>
                                 </div>
                                 <div style="font-size: 0.82rem; color: #64748B;">PRN: {{ app['student_code'] }} &bull; {{ app['student_dept'] }} &bull; {{ app['email'] }}</div>
                                 <div style="font-size: 0.84rem; color: #2563EB; font-weight: 700; margin-top: 0.3rem;">Club: {{ app['club_name'] }} &bull; Position: {{ app['position_title'] }} &bull; Authority: {{ app['approving_authority_role'] or 'Coordinator' }} &bull; Applied: {{ (app['applied_at']|string)[:16] }}</div>
                                 <p style="margin: 0.5rem 0 0 0; font-size: 0.84rem; color: #334155;"><strong>Skills:</strong> {{ app['skills'] or '-' }}<br><strong>Motivation:</strong> {{ app['why_join_club'] or '-' }}</p>
+                                {% if app['interview_date'] %}
+                                <div style="margin-top:0.5rem;padding:0.55rem 0.8rem;border-radius:10px;background:#EEF2FF;border:1px solid #C7D2FE;font-size:0.8rem;color:#312E81;">
+                                    <strong><i class="fa-solid fa-calendar-check"></i> Interview ({{ app['interview_status'] or 'Scheduled' }}):</strong> {{ app['interview_date'] }} {{ app['interview_start_time'] or '' }}-{{ app['interview_end_time'] or '' }} &bull; {{ app['interview_mode'] or '' }}
+                                    {% if app['meeting_link'] %} &bull; <a href="{{ app['meeting_link'] }}" target="_blank" rel="noopener noreferrer" style="color:#2563EB;font-weight:700;">Google Meet Link</a>{% endif %}
+                                </div>
+                                {% endif %}
                             </div>
                             <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center;">
                                 <a href="{{ url_for('coordinator_application_detail', app_id=app['id']) }}" class="ds-btn ds-btn-outline"><i class="fa-solid fa-eye"></i> View Application</a>
@@ -66,10 +74,25 @@
 
                         <form method="POST" action="{{ url_for('coordinator_application_action', app_id=app['id']) }}" style="display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; margin-top: 0.9rem; padding-top: 0.9rem; border-top: 1px solid #F1F5F9;">
                             <input type="text" name="remarks" value="{{ app['coordinator_remarks'] or '' }}" placeholder="Feedback or notes for student..." style="flex: 1; min-width: 200px; padding: 0.55rem 0.85rem; border: 1px solid #CBD5E1; border-radius: 10px;">
-                            <button type="submit" name="action" value="Accept" class="ds-btn ds-btn-success"><i class="fa-solid fa-check"></i> Accept</button>
+                            <button type="submit" name="action" value="Accept" class="ds-btn ds-btn-success"><i class="fa-solid fa-check"></i> Accept / Shortlist</button>
                             <button type="submit" name="action" value="Pending" class="ds-btn ds-btn-warning"><i class="fa-solid fa-clock"></i> Pending</button>
                             <button type="submit" name="action" value="Reject" class="ds-btn ds-btn-danger"><i class="fa-solid fa-xmark"></i> Reject</button>
+                            {% if app['status'] in ['Accepted', 'Shortlisted', 'Interview Scheduled'] %}
+                            <a href="{{ url_for('authority_schedule_interview', app_id=app['id']) }}" class="ds-btn ds-btn-primary">
+                                <i class="fa-solid fa-calendar-plus"></i> {{ 'Reschedule Interview' if app['status'] == 'Interview Scheduled' else 'Schedule Interview' }}
+                            </a>
+                            {% endif %}
                         </form>
+
+                        {% if app['status'] in ['Accepted', 'Shortlisted', 'Interview Scheduled'] %}
+                        <form method="POST" action="{{ url_for('authority_final_selection', app_id=app['id']) }}" style="display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; margin-top: 0.65rem; padding-top: 0.65rem; border-top: 1px dashed #E2E8F0;">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <span style="font-size:0.78rem;font-weight:800;color:#475569;">Final Result:</span>
+                            <input type="text" name="final_remarks" value="{{ app['final_remarks'] or '' }}" placeholder="Final selection remarks..." style="flex: 1; min-width: 180px; padding: 0.48rem 0.8rem; border: 1px solid #CBD5E1; border-radius: 10px;">
+                            <button type="submit" name="result" value="Selected" class="ds-btn ds-btn-success"><i class="fa-solid fa-award"></i> Select Student</button>
+                            <button type="submit" name="result" value="Not Selected" class="ds-btn ds-btn-danger"><i class="fa-solid fa-user-xmark"></i> Not Selected</button>
+                        </form>
+                        {% endif %}
                     </div>
                     {% endfor %}
                 </div>
