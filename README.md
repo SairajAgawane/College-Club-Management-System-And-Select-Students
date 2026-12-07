@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # College Club Management System
 
 A modern, responsive, and full-featured web application designed for engineering colleges to manage student clubs, registrations, member directories, and campus events.
@@ -171,3 +172,6 @@ To verify all endpoints, forms, student registrations, and admin CRUD actions:
 python test_system.py
 ```
 All 6 comprehensive test suites should pass with `OK`.
+=======
+# College-Club-Management-System-And-Select-Students
+>>>>>>> edc034ebfc4134ab7e0e909e773109dabd5f4f25
