@@ -1,5 +1,6 @@
 import sqlite3
 import os
+import re
 import shutil
 import tempfile
 from werkzeug.security import generate_password_hash
@@ -53,10 +54,27 @@ def ensure_db_initialized():
             check_conn.close()
         if not has_clubs or not has_prn:
             init_db()
-        elif not has_approver_col:
+        else:
             mig_conn = _raw_db_connection()
             try:
-                migrate_columns(mig_conn)
+                if not has_approver_col:
+                    migrate_columns(mig_conn)
+                else:
+                    needs_auth = mig_conn.execute("""
+                        SELECT 1 FROM clubs c
+                        WHERE NOT EXISTS (SELECT 1 FROM admins a WHERE a.assigned_club_id = c.id AND a.role IN ('Club Coordinator', 'Coordinator') AND a.status = 'Active')
+                           OR NOT EXISTS (SELECT 1 FROM admins a WHERE a.assigned_club_id = c.id AND a.role IN ('Club Secretary', 'Secretary') AND a.status = 'Active')
+                           OR NOT EXISTS (SELECT 1 FROM admins a WHERE a.assigned_club_id = c.id AND a.role IN ('Club President', 'President') AND a.status = 'Active')
+                        LIMIT 1
+                    """).fetchone()
+                    needs_backfill = mig_conn.execute("""
+                        SELECT 1 FROM volunteer_applications
+                        WHERE assigned_approver_id IS NULL OR approving_authority_role IS NULL
+                        LIMIT 1
+                    """).fetchone()
+                    if needs_auth or needs_backfill:
+                        ensure_club_authorities(mig_conn)
+                        backfill_application_routing(mig_conn)
             finally:
                 mig_conn.close()
 
@@ -277,6 +295,10 @@ def init_db():
     # Seed Demo Student and Applications
     seed_students_and_apps(conn)
 
+    # Ensure every club has assigned Coordinator, Secretary, and President and backfill routing
+    ensure_club_authorities(conn)
+    backfill_application_routing(conn)
+
     conn.close()
 
 def migrate_columns(conn):
@@ -401,6 +423,7 @@ def migrate_columns(conn):
     ''')
 
     conn.commit()
+    ensure_club_authorities(conn)
     backfill_application_routing(conn)
 
 
@@ -411,6 +434,98 @@ AUTHORITY_ROLE_MAP = {
     'Secretary': 'President',
     'President': 'Faculty Admin',
 }
+
+
+def ensure_club_authorities(conn):
+    """Idempotently ensure every club has an active Coordinator, Secretary, and President without altering existing active leaders."""
+    cursor = conn.cursor()
+    has_admins = cursor.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='admins'"
+    ).fetchone()
+    has_clubs = cursor.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='clubs'"
+    ).fetchone()
+    if not (has_admins and has_clubs):
+        return
+
+    clubs = cursor.execute(
+        "SELECT id, name, faculty_coordinator, student_coordinator, email, secretary_id FROM clubs ORDER BY id ASC"
+    ).fetchall()
+
+    def _unique_username(base):
+        candidate = base
+        idx = 2
+        while cursor.execute("SELECT 1 FROM admins WHERE username = ?", (candidate,)).fetchone():
+            candidate = f"{base}_{idx}"
+            idx += 1
+        return candidate
+
+    coord_pw = generate_password_hash('coord123')
+    sec_pw = generate_password_hash('secretary123')
+    pres_pw = generate_password_hash('president123')
+
+    for club in clubs:
+        cid = club[0]
+        cname = club[1] or f"Club {cid}"
+        fac_name = (club[2] or '').strip()
+        stu_name = (club[3] or '').strip()
+        slug = re.sub(r'[^a-z0-9]+', '', cname.lower())[:10] or f"club{cid}"
+
+        # 1. Club Coordinator
+        has_coord = cursor.execute(
+            "SELECT id FROM admins WHERE assigned_club_id = ? AND role IN ('Club Coordinator', 'Coordinator') AND status = 'Active' LIMIT 1",
+            (cid,)
+        ).fetchone()
+        if not has_coord:
+            base_coord = "coord_trf" if cid == 1 else ("coord_cc" if cid == 2 else f"coord_{slug}_{cid}")
+            uname = _unique_username(base_coord)
+            full_name = f"{fac_name} (Coordinator, {cname})" if fac_name and len(fac_name) > 2 else f"{cname} Coordinator"
+            email = f"{uname}@vit.edu"
+            cursor.execute("""
+                INSERT INTO admins (username, password, full_name, email, role, assigned_club_id, status)
+                VALUES (?, ?, ?, ?, 'Club Coordinator', ?, 'Active')
+            """, (uname, coord_pw, full_name, email, cid))
+
+        # 2. Club Secretary
+        has_sec = cursor.execute(
+            "SELECT id FROM admins WHERE assigned_club_id = ? AND role IN ('Club Secretary', 'Secretary') AND status = 'Active' LIMIT 1",
+            (cid,)
+        ).fetchone()
+        if not has_sec:
+            base_sec = "sec_trf" if cid == 1 else ("secretary_cc" if cid == 2 else f"sec_{slug}_{cid}")
+            uname = _unique_username(base_sec)
+            full_name = f"{cname} Secretary"
+            email = f"{uname}@vit.edu"
+            cursor.execute("""
+                INSERT INTO admins (username, password, full_name, email, role, assigned_club_id, status)
+                VALUES (?, ?, ?, ?, 'Club Secretary', ?, 'Active')
+            """, (uname, sec_pw, full_name, email, cid))
+            new_sec_id = cursor.lastrowid
+            cursor.execute(
+                "INSERT OR IGNORE INTO secretary_club_assignments (secretary_id, club_id) VALUES (?, ?)",
+                (new_sec_id, cid)
+            )
+            cursor.execute(
+                "UPDATE clubs SET secretary_id = COALESCE(secretary_id, ?) WHERE id = ?",
+                (new_sec_id, cid)
+            )
+
+        # 3. Club President
+        has_pres = cursor.execute(
+            "SELECT id FROM admins WHERE assigned_club_id = ? AND role IN ('Club President', 'President') AND status = 'Active' LIMIT 1",
+            (cid,)
+        ).fetchone()
+        if not has_pres:
+            base_pres = "pres_trf" if cid == 1 else ("president_cc" if cid == 2 else f"pres_{slug}_{cid}")
+            uname = _unique_username(base_pres)
+            full_name = f"{stu_name} (President, {cname})" if stu_name and len(stu_name) > 2 else f"{cname} President"
+            email = f"{uname}@vit.edu"
+            cursor.execute("""
+                INSERT INTO admins (username, password, full_name, email, role, assigned_club_id, status)
+                VALUES (?, ?, ?, ?, 'Club President', ?, 'Active')
+            """, (uname, pres_pw, full_name, email, cid))
+
+    conn.commit()
 
 
 def resolve_application_approver(conn, club_id, applied_position, position_id=None):
@@ -500,9 +615,14 @@ def backfill_application_routing(conn):
         conn.commit()
         return
 
+    has_notifs = bool(cursor.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='notifications'"
+    ).fetchone())
+
     rows = cursor.execute("""
         SELECT id, club_id, position_id, coordinator_id, assigned_approver_id,
-               applied_position, approving_authority_role, evaluated_by, evaluated_by_id, evaluated_at
+               applied_position, approving_authority_role, evaluated_by, evaluated_by_id, evaluated_at,
+               student_id, application_code, status
         FROM volunteer_applications
     """).fetchall()
 
@@ -510,6 +630,7 @@ def backfill_application_routing(conn):
         pos_type = (r[5] or 'Volunteer').strip()
         expected_auth = AUTHORITY_ROLE_MAP.get(pos_type, 'Coordinator')
         auth_role = (r[6] or '').strip() or expected_auth
+        was_missing_approver = (r[4] is None)
         approver_id = r[4]
         coord_id = r[3]
         eval_by = r[7]
@@ -554,6 +675,30 @@ def backfill_application_routing(conn):
             WHERE id = ?
         """, (auth_role, coord_id, approver_id, eval_by_id, r[0]))
 
+        if was_missing_approver and approver_id and has_notifs and (r[12] or '') in ('Pending', 'Submitted', 'Under Review'):
+            app_code = r[11] or f"APP-{r[0]}"
+            st_row = cursor.execute("SELECT name FROM students WHERE id = ?", (r[10],)).fetchone()
+            cl_row = cursor.execute("SELECT name FROM clubs WHERE id = ?", (r[1],)).fetchone()
+            st_name = st_row[0] if st_row else 'Student'
+            cl_name = cl_row[0] if cl_row else f"Club #{r[1]}"
+            link_map = {
+                'Coordinator': f"/coordinator/applications/{r[0]}",
+                'Secretary': '/secretary/applications',
+                'President': '/president/secretary-applications',
+                'Faculty Admin': '/admin/presidents',
+            }
+            target_link = link_map.get(auth_role, '/unified-login')
+            exists_notif = cursor.execute(
+                "SELECT 1 FROM notifications WHERE admin_id = ? AND club_id = ? AND message LIKE ?",
+                (approver_id, r[1], f"%{app_code}%")
+            ).fetchone()
+            if not exists_notif:
+                cursor.execute("""
+                    INSERT INTO notifications (admin_id, club_id, title, message, type, link)
+                    VALUES (?, ?, ?, ?, 'info', ?)
+                """, (approver_id, r[1], f"New {pos_type} Application",
+                      f"{st_name} applied for {pos_type} ({app_code}) in {cl_name}.", target_link))
+
     conn.commit()
 
 def seed_accounts(conn):
@@ -563,18 +708,36 @@ def seed_accounts(conn):
     if not cursor.fetchone():
         admin_pass = generate_password_hash('admin123')
         cursor.execute('''
-            INSERT INTO admins (username, password, full_name, email, role)
-            VALUES (?, ?, ?, ?, ?)
-        ''', ('admin', admin_pass, 'Dean of Student Affairs', 'admin@vit.edu', 'Admin'))
+            INSERT INTO admins (username, password, full_name, email, role, status)
+            VALUES (?, ?, ?, ?, ?, 'Active')
+        ''', ('admin', admin_pass, 'Dean of Student Affairs', 'admin@vit.edu', 'Faculty Admin'))
+
+    # Faculty Admin secondary demo
+    cursor.execute("SELECT id FROM admins WHERE username = ?", ('faculty_admin',))
+    if not cursor.fetchone():
+        fac_pass = generate_password_hash('faculty123')
+        cursor.execute('''
+            INSERT INTO admins (username, password, full_name, email, role, status)
+            VALUES (?, ?, ?, ?, ?, 'Active')
+        ''', ('faculty_admin', fac_pass, 'Dr. Rajesh Sharma (Dean / Faculty Admin)', 'dean.admin@vit.edu', 'Faculty Admin'))
     
     # Coordinator
     cursor.execute("SELECT id FROM admins WHERE username = ?", ('coord_tech',))
     if not cursor.fetchone():
         coord_pass = generate_password_hash('coord123')
         cursor.execute('''
-            INSERT INTO admins (username, password, full_name, email, role, assigned_club_id)
-            VALUES (?, ?, ?, ?, ?, ?)
-        ''', ('coord_tech', coord_pass, 'Prof. Neha Gupta (Coding Club Coordinator)', 'coord.coding@vit.edu', 'Coordinator', 2))
+            INSERT INTO admins (username, password, full_name, email, role, assigned_club_id, status)
+            VALUES (?, ?, ?, ?, ?, ?, 'Active')
+        ''', ('coord_tech', coord_pass, 'Prof. Neha Gupta (Coding Club Coordinator)', 'coord.coding@vit.edu', 'Club Coordinator', 2))
+
+    # Coding Club student coordinator
+    cursor.execute("SELECT id FROM admins WHERE username = ?", ('coord_cc',))
+    if not cursor.fetchone():
+        coord_pass = generate_password_hash('coord123')
+        cursor.execute('''
+            INSERT INTO admins (username, password, full_name, email, role, assigned_club_id, status)
+            VALUES (?, ?, ?, ?, ?, ?, 'Active')
+        ''', ('coord_cc', coord_pass, 'Priya Joshi (Coordinator, Coding Club)', 'coord.coding@vit.edu', 'Club Coordinator', 2))
     conn.commit()
 
 def seed_vit_clubs(conn):

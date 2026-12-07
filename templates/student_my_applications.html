@@ -54,7 +54,12 @@
                                 <td><strong>{{ a['club_name'] }}</strong></td>
                                 <td>{{ a['position_title'] }} <small style="color:#64748B;">({{ a['applied_position'] or 'Volunteer' }})</small></td>
                                 <td>{{ (a['applied_at']|string)[:16] }}</td>
-                                <td>{{ a['approving_authority_role'] or 'Coordinator' }}</td>
+                                <td>
+                                    <strong>{{ a['approving_authority_role'] or 'Coordinator' }}</strong>
+                                    {% if a['approver_name'] %}
+                                    <div style="font-size:0.74rem;color:#475569;">{{ a['approver_name'] }} <span style="color:#64748B;">(@{{ a['approver_username'] }})</span></div>
+                                    {% endif %}
+                                </td>
                                 <td>
                                     <span class="ds-badge {% if a['status'] in ('Accepted', 'Shortlisted', 'Selected') %}ds-badge-success{% elif a['status'] in ('Rejected', 'Not Selected') %}ds-badge-danger{% elif a['status'] == 'Interview Scheduled' %}ds-badge-primary{% else %}ds-badge-warning{% endif %}">
                                         {{ 'Accepted / Shortlisted' if a['status'] == 'Accepted' else a['status'] }}

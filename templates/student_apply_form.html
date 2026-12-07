@@ -25,6 +25,11 @@
                 <div>
                     <h2 style="font-size: 1.35rem; font-weight: 800; margin: 0;">Apply: {{ pos['title'] }} ({{ pos['position_type'] or 'Volunteer' }})</h2>
                     <span style="font-size: 0.84rem; color: #2563EB; font-weight: 700;">{{ pos['club_name'] }} &bull; Applicant: {{ student['name'] }}</span>
+                    {% if approver_info %}
+                    <div style="font-size: 0.78rem; color: #059669; font-weight: 700; margin-top: 0.25rem;">
+                        <i class="fa-solid fa-route"></i> Assigned Approving Authority: {{ authority_role }} ({{ approver_info }})
+                    </div>
+                    {% endif %}
                 </div>
                 <a href="{{ url_for('student_eligible_positions') }}" style="color: #475569; font-weight: 700; text-decoration: none; font-size: 0.85rem;">&larr; Back</a>
             </header>

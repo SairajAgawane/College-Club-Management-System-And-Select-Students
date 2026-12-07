@@ -901,30 +901,39 @@
             
             <div class="demo-row">
                 <div>
-                    <strong style="color: #F59E0B;">Faculty Admin:</strong> <code>admin</code> (or <code>faculty_admin</code>)
+                    <strong style="color: #F59E0B;">Faculty Admin:</strong> <code>admin</code> / <code>faculty_admin</code>
                 </div>
                 <button type="button" class="demo-fill-btn" onclick="fillAndLaunch('Faculty Admin', 'admin')">Select Role</button>
             </div>
 
             <div class="demo-row">
                 <div>
-                    <strong style="color: #3B82F6;">Club President:</strong> <code>president_cc</code>
+                    <strong style="color: #3B82F6;">President (Coding / Tech):</strong> <code>president_cc</code> / <code>pres_trf</code>
                 </div>
-                <button type="button" class="demo-fill-btn" onclick="fillAndLaunch('Club President', 'president_cc')">Select Role</button>
+                <div style="display:flex;gap:6px;">
+                    <button type="button" class="demo-fill-btn" onclick="fillAndLaunch('Club President', 'president_cc')">Coding</button>
+                    <button type="button" class="demo-fill-btn" onclick="fillAndLaunch('Club President', 'pres_trf')">Technical</button>
+                </div>
             </div>
 
             <div class="demo-row">
                 <div>
-                    <strong style="color: #10B981;">Club Secretary:</strong> <code>secretary_cc</code>
+                    <strong style="color: #10B981;">Secretary (Coding / Tech):</strong> <code>secretary_cc</code> / <code>sec_trf</code>
                 </div>
-                <button type="button" class="demo-fill-btn" onclick="fillAndLaunch('Club Secretary', 'secretary_cc')">Select Role</button>
+                <div style="display:flex;gap:6px;">
+                    <button type="button" class="demo-fill-btn" onclick="fillAndLaunch('Club Secretary', 'secretary_cc')">Coding</button>
+                    <button type="button" class="demo-fill-btn" onclick="fillAndLaunch('Club Secretary', 'sec_trf')">Technical</button>
+                </div>
             </div>
 
             <div class="demo-row">
                 <div>
-                    <strong style="color: #8B5CF6;">Club Coordinator:</strong> <code>coord_cc</code>
+                    <strong style="color: #8B5CF6;">Coordinator (Tech / Coding):</strong> <code>coord_trf</code> / <code>coord_cc</code> / <code>coord_tech</code>
                 </div>
-                <button type="button" class="demo-fill-btn" onclick="fillAndLaunch('Club Coordinator', 'coord_cc')">Select Role</button>
+                <div style="display:flex;gap:6px;">
+                    <button type="button" class="demo-fill-btn" onclick="fillAndLaunch('Club Coordinator', 'coord_trf')">Technical</button>
+                    <button type="button" class="demo-fill-btn" onclick="fillAndLaunch('Club Coordinator', 'coord_cc')">Coding</button>
+                </div>
             </div>
 
             <div class="demo-row">
@@ -935,7 +944,7 @@
             </div>
 
             <div style="margin-top: 1rem; font-size: 0.78rem; color: #94A3B8; text-align: center;">
-                Select any role to pre-fill its login identifier and enter your assigned password.
+                Select any club authority to pre-fill its login identifier and enter your assigned password. (All 46 clubs also have club-wise Coordinator/Secretary/President logins.)
             </div>
         </div>
     </div>
